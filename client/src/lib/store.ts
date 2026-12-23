@@ -2,16 +2,16 @@ import { useSyncExternalStore } from 'react';
 import { API, ApiError, client } from './api';
 import { t } from './i18n';
 import { indexedDb, type Storage } from './storage';
-import type { Cart, Customer, HeldBill, LocalSale, Me, Product } from './types';
+import type { Cart, Customer, HeldBill, LocalSale, Me, Offer, Product } from './types';
 
 /** Everything the screens read. Kept in memory for speed, written through to Storage. */
 export interface State {
-    booted: boolean; token: string | null; me: Me | null; products: Product[]; customers: Customer[]; categories: string[]; sales: LocalSale[]; held: HeldBill[]; cart: Cart;
+    booted: boolean; token: string | null; me: Me | null; products: Product[]; customers: Customer[]; categories: string[]; offers: Offer[]; sales: LocalSale[]; held: HeldBill[]; cart: Cart;
     online: boolean; syncing: boolean; syncedAt: number | null; loaded: boolean; failed: string | null;
 }
 export const emptyCart = (): Cart => ({ lines: [], discount: 0, tier: 'retail', customer: null, exchange: null });
 
-let state: State = { booted: false, token: null, me: null, products: [], customers: [], categories: [], sales: [], held: [], cart: emptyCart(), online: true, syncing: false, syncedAt: null, loaded: false, failed: null };
+let state: State = { booted: false, token: null, me: null, products: [], customers: [], categories: [], offers: [], sales: [], held: [], cart: emptyCart(), online: true, syncing: false, syncedAt: null, loaded: false, failed: null };
 const heard = new Set<() => void>();
 export const get = () => state;
 export function set(next: Partial<State>) { state = { ...state, ...next }; heard.forEach((f) => f()); }
@@ -39,8 +39,8 @@ export const can = (ability: string) => !!state.me?.user.abilities.includes(abil
 async function open(token: string, me: Me) {
     storage = indexedDb(me.shop.id);
     await storage.raiseMemo(me.device.code, me.device.last_no);
-    const [products, customers, sales, held, categories, cart] = await Promise.all([storage.products(), storage.customers(), storage.sales(), storage.held(), storage.get<string[]>('categories'), storage.get<Cart>('cart')]);
-    set({ booted: true, token, me, products, customers, sales, held, categories: categories ?? [], cart: cart ?? emptyCart(), loaded: products.length > 0 });
+    const [products, customers, sales, held, categories, cart, offers] = await Promise.all([storage.products(), storage.customers(), storage.sales(), storage.held(), storage.get<string[]>('categories'), storage.get<Cart>('cart'), storage.get<Offer[]>('offers')]);
+    set({ booted: true, token, me, products, customers, sales, held, categories: categories ?? [], offers: offers ?? [], cart: cart ?? emptyCart(), loaded: products.length > 0 });
 }
 
 export async function boot() {
@@ -66,7 +66,7 @@ export async function signOut(tell = true) {
     if (tell) await api('POST', 'auth/logout', undefined, 5).catch(() => {});
     localStorage.removeItem(SESSION);
     storage = null;
-    set({ token: null, me: null, products: [], customers: [], sales: [], held: [], cart: emptyCart(), syncing: false, loaded: false });
+    set({ token: null, me: null, products: [], customers: [], offers: [], sales: [], held: [], cart: emptyCart(), syncing: false, loaded: false });
 }
 
 export function setCart(cart: Cart) {
@@ -78,13 +78,16 @@ export function setCart(cart: Cart) {
 export function pendingOf(sales: LocalSale[]) {
     const stock = new Map<number, number>();
     const due = new Map<string, number>();
+    const points = new Map<string, number>();     // in taka, as they were paid
     for (const s of sales) {
         if (s.status === 'stored') continue;
         for (const i of s.payload.items) stock.set(i.product_id, (stock.get(i.product_id) ?? 0) + i.qty);
         const owed = s.payload.payments.filter((p) => p.method === 'due').reduce((a, p) => a + p.amount, 0);
         if (owed && s.payload.customer) due.set(s.payload.customer.uuid, (due.get(s.payload.customer.uuid) ?? 0) + owed);
+        const used = s.payload.payments.filter((p) => p.method === 'points').reduce((a, p) => a + p.amount, 0);
+        if (used && s.payload.customer) points.set(s.payload.customer.uuid, (points.get(s.payload.customer.uuid) ?? 0) + used);
     }
-    return { stock, due };
+    return { stock, due, points };
 }
 let memo: { sales: LocalSale[]; value: ReturnType<typeof pendingOf> } | null = null;
 export const usePending = () => useApp((s) => (memo?.sales === s.sales ? memo : (memo = { sales: s.sales, value: pendingOf(s.sales) })).value);

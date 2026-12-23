@@ -1,4 +1,4 @@
-import { ArrowsClockwise, BookOpenText, CashRegister, ChartBar, CloudCheck, CloudSlash, DotsThree, HouseLine, Package, Receipt, ShoppingBagOpen, Storefront, UserCircle, Vault, Warning } from '@phosphor-icons/react';
+import { ArrowsClockwise, Bell, BookOpenText, CashRegister, ChartBar, CloudCheck, CloudSlash, ChatText, DotsThree, Gift, HouseLine, Package, Receipt, ShoppingBagOpen, Storefront, UserCircle, UsersThree, Vault, Warning } from '@phosphor-icons/react';
 import { lazy, type ReactNode, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { digits } from '../domain/format';
 import { brandName, getBrand, onBrand } from '../lib/brand';
@@ -17,10 +17,15 @@ const Stock = lazy(() => import('./Stock').then((m) => ({ default: m.Stock })));
 const Buy = lazy(() => import('./Buy').then((m) => ({ default: m.Buy })));
 const Cash = lazy(() => import('./Cash').then((m) => ({ default: m.Cash })));
 const Report = lazy(() => import('./Report').then((m) => ({ default: m.Report })));
+const Offers = lazy(() => import('./Offers').then((m) => ({ default: m.Offers })));
+const Team = lazy(() => import('./Team').then((m) => ({ default: m.Team })));
+const Clock = lazy(() => import('./Team').then((m) => ({ default: m.Clock })));
+const Notices = lazy(() => import('./Notices').then((m) => ({ default: m.Notices })));
+const Messages = lazy(() => import('./Messages').then((m) => ({ default: m.Messages })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
 
-interface Place { path: string; name: string; icon: typeof Package; needs?: string; draw: (rest: string[]) => ReactNode }
-const places = (): Place[] => [
+interface Place { path: string; name: string; icon: typeof Package; needs?: string; feature?: string; aside?: boolean; draw: (rest: string[]) => ReactNode }
+const places = (messages: boolean): Place[] => [
     { path: 'today', name: t('আজ', 'Today'), icon: HouseLine, needs: 'reports', draw: () => <Today /> },
     { path: 'pos', name: t('বিক্রি', 'Sell'), icon: CashRegister, needs: 'sell', draw: () => <Pos /> },
     { path: 'bills', name: t('বিল', 'Bills'), icon: Receipt, needs: 'sell', draw: (r) => <Bills id={r[0]} /> },
@@ -29,8 +34,12 @@ const places = (): Place[] => [
     { path: 'stock', name: t('স্টক', 'Stock'), icon: Warning, needs: 'stock', draw: (r) => <Stock tab={r[0]} /> },
     { path: 'buy', name: t('মাল তুলুন', 'Stock in'), icon: ShoppingBagOpen, needs: 'purchase', draw: (r) => <Buy path={r} /> },
     { path: 'cash', name: t('ক্যাশ', 'Cash'), icon: Vault, needs: 'cash', draw: (r) => <Cash tab={r[0]} /> },
-    { path: 'report', name: t('হিসাব', 'Reports'), icon: ChartBar, needs: 'reports', draw: () => <Report /> },
+    { path: 'report', name: t('হিসাব', 'Reports'), icon: ChartBar, needs: 'reports', draw: (r) => <Report tab={r[0]} /> },
+    { path: 'offers', name: t('অফার', 'Offers'), icon: Gift, needs: 'approve', feature: 'offers', aside: true, draw: () => <Offers /> },
+    { path: 'team', name: t('হাজিরা ও বেতন', 'Attendance and pay'), icon: UsersThree, needs: 'approve', feature: 'staff_pay', aside: true, draw: () => <Team /> },
+    { path: 'notices', name: t('খবর', 'Notices'), icon: Bell, needs: 'settings', aside: true, draw: () => <Notices /> },
     { path: 'settings', name: t('সেটিংস', 'Settings'), icon: Storefront, draw: (r) => <Settings tab={r[0]} /> },
+    ...(messages ? [{ path: 'messages', name: t('মেসেজ', 'Messages'), icon: ChatText, needs: 'approve', aside: true, draw: () => <Messages /> }] : []),
 ];
 
 export function App() {
@@ -44,7 +53,7 @@ function Shop() {
     const path = usePath();
     const me = useApp((s) => s.me)!;
     useEffect(startSync, []);
-    const all = places().filter((p) => !p.needs || can(p.needs));
+    const all = places(!!me.messages).filter((p) => (!p.needs || can(p.needs)) && (!p.feature || me.shop.plan?.features[p.feature]));
     const home = can('reports') ? 'today' : 'pos';
     const here = all.find((p) => p.path === path[0]);
     useEffect(() => { if (!here && path[0] !== 'more') go(home); });
@@ -57,7 +66,8 @@ function Shop() {
         <header className="bar">
             <a className="logo no-phone" href={'#/' + home}><img src={getBrand()?.logo_dark} alt={brandName()} /></a>
             <span className="title only-phone cut">{here?.name ?? t('আরও', 'More')}</span>
-            <nav aria-label={t('মেনু', 'Menu')}>{all.map((p) => <a key={p.path} href={'#/' + p.path} aria-current={p === here ? 'page' : undefined}>{p.name}</a>)}</nav>
+            <nav aria-label={t('মেনু', 'Menu')}>{all.filter((p) => !p.aside).map((p) => <a key={p.path} href={'#/' + p.path} aria-current={p === here ? 'page' : undefined}>{p.name}</a>)}<a href="#/more" aria-current={here ? (here.aside ? 'page' : undefined) : 'page'}>{t('আরও', 'More')}</a></nav>
+            {can('settings') && <a className="state bell" href="#/notices" aria-label={me.notices ? t(`${digits(me.notices)}টি নতুন খবর`, `${me.notices} new notices`) : t('খবর', 'Notices')}><Bell size={22} />{me.notices > 0 && <b>{digits(Math.min(me.notices, 99))}</b>}</a>}
             <SyncState />
             <a className="state no-phone" href="#/settings/me" title={me.user.name} style={{ textDecoration: 'none' }}><UserCircle size={22} /><span className="cut" style={{ maxWidth: 110 }}>{me.user.name}</span></a>
         </header>
@@ -95,7 +105,8 @@ function More({ places: all }: { places: Place[] }) {
     const lang = useLang();
     return <div className="sheet-page">
         <div><h1>{me.shop.name}</h1><p className="soft">{me.user.name}</p></div>
-        <div className="quick">{all.filter((p) => !['pos', 'due'].includes(p.path)).map((p) => <a key={p.path} href={'#/' + p.path}><p.icon size={26} />{p.name}</a>)}</div>
+        <Clock />
+        <div className="quick">{all.filter((p) => !['pos', 'due'].includes(p.path)).map((p) => <a key={p.path} href={'#/' + p.path} className={p.aside || p.path === 'settings' ? '' : 'only-phone'}><p.icon size={26} />{p.name}</a>)}</div>
         <button type="button" className="btn" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}>{lang === 'bn' ? 'English' : 'বাংলা'}</button>
     </div>;
 }

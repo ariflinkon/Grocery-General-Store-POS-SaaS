@@ -1,6 +1,7 @@
 import { kindName } from './kinds';
 import JsBarcode from 'jsbarcode';
-import { dateOf, digits, monthOf, qtyOf, taka, todayYmd, when } from '../domain/format';
+import { mulDiv } from '../domain/calc';
+import { clock, dateOf, digits, monthOf, plain, qtyOf, taka, todayYmd, when } from '../domain/format';
 import { getLang, t } from './i18n';
 import { esc, printPage } from './printer';
 import { METHOD } from './receipt';
@@ -65,4 +66,26 @@ export function printStatement(shop: ShopInfo, c: Customer, s: Statement) {
         <table><thead><tr><th>${esc(t('তারিখ', 'Date'))}</th><th>${esc(t('বিবরণ', 'What'))}</th><th class="n">${esc(t('বাকি নিলেন', 'Took'))}</th><th class="n">${esc(t('দিলেন', 'Paid'))}</th><th class="n">${esc(t('রইল', 'Left'))}</th></tr></thead><tbody><tr><td></td><td>${esc(t('আগের জের', 'Brought forward'))}</td><td></td><td></td><td class="n">${esc(taka(s.opening))}</td></tr>${rows}</tbody></table>
         <div class="end"><span>${esc(t('মোট বাকি', 'Due'))}</span><b>${esc(taka(s.closing))}</b></div>`,
     '@page{size:A4;margin:14mm}body{color:#000;background:#fff;font-size:11pt}header{display:flex;gap:5mm;align-items:center;border-bottom:.6mm solid #000;padding-bottom:3mm}header img{max-height:18mm;max-width:36mm}header div:nth-last-child(2){flex:1}h1{font-size:19pt;margin:0}p{margin:0}.to{margin:4mm 0;font-size:12.5pt}table{width:100%;border-collapse:collapse}th{text-align:left;border-bottom:.4mm solid #000;padding:1.5mm}td{padding:1.5mm;border-bottom:.2mm solid #bbb;vertical-align:top}td div{font-size:10pt}td:first-child{white-space:nowrap}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}thead{display:table-header-group}.end{display:flex;justify-content:space-between;align-items:baseline;border-top:.6mm solid #000;margin-top:3mm;padding-top:2mm;font-size:14pt}.end b{font-size:22pt}');
+}
+
+/** Mushak-6.3, the tax invoice of the NBR. Always in Bangla, like the form. The prices of the shop hold the VAT, so it is taken out per line. */
+export function printMushak(r: Receipt) {
+    const num = (paisa: number) => esc(taka(paisa, 'bn', false));
+    const phone = (p: string | null | undefined) => (p ? digits(p.replace(/^880/, '0'), 'bn') : '');
+    const line = (k: string, v: string | null | undefined) => `<p>${esc(k)}: <b>${esc(v || '')}</b></p>`;
+    const rows = r.items.map((i, n) => {
+        const all = i.net ?? i.total;
+        const vat = i.vat ?? 0;
+        const whole = i.qty % i.factor === 0;
+        const count = whole ? digits(i.qty / i.factor, 'bn') : plain(mulDiv(i.qty, 1000, i.factor), 3, 'bn');
+        return `<tr><td>${digits(n + 1, 'bn')}</td><td class="t">${esc(i.name_bn)}</td><td>${esc(i.unit_bn)}</td><td>${esc(count)}</td><td>${num(mulDiv(all - vat, i.factor, i.qty))}</td><td>${num(all - vat)}</td><td>${digits(0, 'bn')}</td><td>${digits(0, 'bn')}</td><td>${esc(plain(i.vat_bp ?? 0, 2, 'bn'))}%</td><td>${num(vat)}</td><td>${num(all)}</td></tr>`;
+    }).join('');
+    const vat = r.vat ?? 0;
+    return printPage(`<div class="gov"><b>গণপ্রজাতন্ত্রী বাংলাদেশ সরকার</b><br>জাতীয় রাজস্ব বোর্ড<span>মূসক-৬.৩</span></div><h1>কর চালানপত্র</h1><p class="c">[বিধি ৪০ এর উপ-বিধি (১) এর দফা (গ) ও দফা (চ) দ্রষ্টব্য]</p>
+        <div class="c">${line('নিবন্ধিত ব্যক্তির নাম', r.shop.name)}${line('নিবন্ধিত ব্যক্তির বিআইএন', r.bin && digits(r.bin, 'bn'))}${line('চালানপত্র ইস্যুর ঠিকানা', r.shop.address)}</div>
+        <div class="two"><div>${line('ক্রেতার নাম', r.customer?.name ?? r.delivery?.name)}${line('ক্রেতার বিআইএন', r.buyer_bin && digits(r.buyer_bin, 'bn'))}${line('ক্রেতার ঠিকানা', r.delivery?.address ?? phone(r.customer?.phone))}${line('সরবরাহের গন্তব্যস্থল', r.delivery?.address)}${line('যানবাহনের প্রকৃতি ও নম্বর', '')}</div><div>${line('চালানপত্র নম্বর', r.memo_no)}${line('ইস্যুর তারিখ', dateOf(r.sold_at, 'bn'))}${line('ইস্যুর সময়', clock(r.sold_at, 'bn'))}</div></div>
+        <table><thead><tr><th>ক্রমিক</th><th>পণ্য বা সেবার বর্ণনা (প্রযোজ্য ক্ষেত্রে ব্র্যান্ড নামসহ)</th><th>সরবরাহের একক</th><th>পরিমাণ</th><th>একক মূল্য (টাকায়)</th><th>মোট মূল্য (টাকায়)</th><th>সম্পূরক শুল্কের হার</th><th>সম্পূরক শুল্কের পরিমাণ (টাকায়)</th><th>মূল্য সংযোজন করের হার / সুনির্দিষ্ট কর</th><th>মূল্য সংযোজন কর / সুনির্দিষ্ট করের পরিমাণ (টাকায়)</th><th>সকল প্রকার শুল্ক ও করসহ মূল্য</th></tr><tr class="no">${Array.from({ length: 11 }, (_, i) => `<td>(${digits(i + 1, 'bn')})</td>`).join('')}</tr></thead><tbody>${rows}
+        <tr class="s"><td colspan="5">সর্বমোট</td><td>${num(r.total - vat)}</td><td></td><td>${digits(0, 'bn')}</td><td></td><td>${num(vat)}</td><td>${num(r.total)}</td></tr></tbody></table>
+        <div class="sign">${line('প্রতিষ্ঠান কর্তৃপক্ষের দায়িত্বপ্রাপ্ত ব্যক্তির নাম', '')}${line('পদবি', '')}${line('স্বাক্ষর', '')}${line('সীল', '')}</div><p class="f">* সকল প্রকার কর ব্যতীত মূল্য</p>`,
+    '@page{size:A4;margin:12mm}body{color:#000;background:#fff;font-size:10pt}p{margin:0 0 1mm}.gov{text-align:center;position:relative;font-size:11pt}.gov span{position:absolute;right:0;top:0;border:.3mm solid #000;padding:1mm 4mm;font-weight:700}h1{text-align:center;font-size:14pt;margin:2mm 0 0}.c{text-align:center}.two{display:flex;justify-content:space-between;gap:8mm;margin:5mm 0 3mm}table{width:100%;border-collapse:collapse;font-size:8.5pt}th,td{border:.2mm solid #000;padding:1mm;text-align:right;font-weight:400}th{text-align:center;vertical-align:top;font-weight:600}.no td{text-align:center}td.t{text-align:left}.s td{font-weight:700}tr{break-inside:avoid}thead{display:table-header-group}.sign{margin-top:10mm}.sign p{margin-bottom:3mm}.f{margin-top:6mm;font-size:8.5pt}');
 }

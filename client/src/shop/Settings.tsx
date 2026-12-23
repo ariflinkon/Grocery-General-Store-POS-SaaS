@@ -1,24 +1,26 @@
 import { Desktop, UserPlus } from '@phosphor-icons/react';
 import { useState } from 'react';
-import { dateOf, digits, plain, todayYmd, when } from '../domain/format';
+import { clock, dateOf, digits, plain, taka, todayYmd, when } from '../domain/format';
 import { SITE } from '../lib/api';
 import { getLang, setLang, t } from '../lib/i18n';
 import { choice, choose, connect, openDrawer, type Way, ways } from '../lib/printer';
 import { connectScale, scaleReady, scaleSupported } from '../lib/scale';
-import { api, can, get, keepMe, signOut, useApp } from '../lib/store';
+import { api, can, get, keepMe, signOut, store, useApp } from '../lib/store';
 import { sync } from '../lib/sync';
 import type { Person, Receipt, ShopInfo } from '../lib/types';
-import { Box, Btn, Check, DateBox, Field, Loaded, NumberBox, Pick, problem, say, Text, useBusy, useLoad } from '../ui/kit';
+import { saveTable } from '../lib/xlsx';
+import { Box, Btn, Check, DateBox, Field, Loaded, Money, NumberBox, Pick, problem, say, Text, useBusy, useLoad } from '../ui/kit';
 import { ReceiptBox } from './dialogs';
+import { type NoticeList, PushOffer } from './Notices';
 import { Tabs } from './parts';
 
 const role = (r: Person['role']) => ({ owner: t('মালিক', 'Owner'), manager: t('ম্যানেজার', 'Manager'), cashier: t('ক্যাশিয়ার', 'Cashier') })[r];
 const setShop = (shop: ShopInfo) => keepMe({ ...get().me!, shop });
 
 export function Settings({ tab }: { tab?: string }) {
-    const all = [['me', t('আমার', 'Me')], ...(can('settings') ? [['shop', t('দোকান', 'Shop')], ['receipt', t('রসিদ', 'Receipt')]] : []), ['machines', t('প্রিন্টার ও স্কেল', 'Printer & scale')], ...(can('settings') ? [['people', t('কর্মচারী', 'Staff')], ['devices', t('ডিভাইস', 'Devices')], ['lock', t('হিসাব বন্ধ', 'Lock accounts')], ['package', t('প্যাকেজ', 'Package')]] : [])] as [string, string][];
+    const all = [['me', t('আমার', 'Me')], ...(can('settings') ? [['shop', t('দোকান', 'Shop')], ['receipt', t('রসিদ', 'Receipt')], ['tax', t('VAT ও পয়েন্ট', 'VAT & points')], ['notices', t('খবর', 'Notices')]] : []), ['machines', t('প্রিন্টার ও স্কেল', 'Printer & scale')], ...(can('settings') ? [['people', t('কর্মচারী', 'Staff')], ['devices', t('ডিভাইস', 'Devices')], ...(get().me!.shop.plan?.features.branches ? [['branches', t('শাখা', 'Branches')]] : []), ['export', t('তথ্য নামান', 'Download data')], ['lock', t('হিসাব বন্ধ', 'Lock accounts')], ['package', t('প্যাকেজ', 'Package')]] : [])] as [string, string][];
     const here = all.some(([k]) => k === tab) ? tab! : can('settings') ? 'shop' : 'me';
-    const Part = { me: MePart, shop: ShopPart, receipt: ReceiptPart, machines: Machines, people: People, devices: Devices, lock: Lock, package: Package }[here]!;
+    const Part = { me: MePart, shop: ShopPart, receipt: ReceiptPart, machines: Machines, people: People, devices: Devices, tax: Tax, notices: NoticePart, branches: Branches, export: Export, lock: Lock, package: Package }[here]!;
     return <div className="sheet-page slim"><h1>{t('সেটিংস', 'Settings')}</h1><Tabs at="settings" here={here} all={all} /><Part /></div>;
 }
 
@@ -92,7 +94,7 @@ function Machines() {
             {!ready && <div className="row"><select className="input" style={{ width: 130 }} value={baud} onChange={(e) => setBaud(+e.target.value)} aria-label="Baud rate">{[2400, 4800, 9600, 19200].map((b) => <option key={b}>{b}</option>)}</select><Btn busy={busy} onClick={() => run(async () => { try { await connectScale(baud); setReady(true); } catch (e) { if ((e as Error).name !== 'NotFoundError') throw e; } })}>{t('স্কেল যুক্ত করুন', 'Connect the scale')}</Btn></div>}</div>}</>;
 }
 
-interface Team { staff: Person[]; devices: { id: number; code: string; name: string | null; platform: string | null; last_seen_at: string | null; revoked: boolean; this: boolean }[] }
+interface Team { staff: Person[]; branches: { id: number; name: string; address: string | null; is_default: boolean }[]; devices: { id: number; code: string; name: string | null; platform: string | null; last_seen_at: string | null; branch_id: number; revoked: boolean; this: boolean }[] }
 
 function People() {
     const of = useLoad(() => api<Team>('GET', 'staff'), []);
@@ -121,7 +123,72 @@ function Devices() {
     const of = useLoad(() => api<Team>('GET', 'staff'), []);
     const [busy, run] = useBusy();
     return <><p className="soft">{t('ফোন হারালে বা কেউ কাজ ছাড়লে এখান থেকে ডিভাইস বন্ধ করুন।', 'Block a device here when a phone is lost or somebody leaves.')}</p>
-        <Loaded of={of}>{(d) => <div className="panel"><table className="list"><tbody>{d.devices.map((x) => <tr key={x.id}><td><div className="row"><Desktop size={24} /><div><b>{x.code}</b> {x.name}{x.this && <span className="tag"> {t('এটি', 'This one')}</span>}<div className="soft small">{x.last_seen_at && when(x.last_seen_at)}</div></div></div></td><td className="num">{!x.this && <Btn look={x.revoked ? 'plain' : 'bad'} busy={busy} onClick={() => run(async () => of.setData(await api('PUT', `devices/${x.id}`, { revoked: !x.revoked })))}>{x.revoked ? t('আবার চালু করুন', 'Allow again') : t('বন্ধ করুন', 'Block')}</Btn>}</td></tr>)}</tbody></table></div>}</Loaded></>;
+        <Loaded of={of}>{(d) => <div className="panel"><table className="list"><tbody>{d.devices.map((x) => <tr key={x.id}><td><div className="row"><Desktop size={24} /><div><b>{x.code}</b> {x.name}{x.this && <span className="tag"> {t('এটি', 'This one')}</span>}<div className="soft small">{x.last_seen_at && when(x.last_seen_at)}</div></div></div></td>{d.branches.length > 1 && <td><select className="input" value={x.branch_id} disabled={busy} aria-label={t('কোন শাখার', 'Branch')} onChange={(e) => run(async () => { of.setData(await api('PUT', `devices/${x.id}`, { revoked: x.revoked, branch_id: +e.target.value })); if (x.this) await moved(); })}>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></td>}<td className="num">{!x.this && <Btn look={x.revoked ? 'plain' : 'bad'} busy={busy} onClick={() => run(async () => of.setData(await api('PUT', `devices/${x.id}`, { revoked: !x.revoked })))}>{x.revoked ? t('আবার চালু করুন', 'Allow again') : t('বন্ধ করুন', 'Block')}</Btn>}</td></tr>)}</tbody></table></div>}</Loaded></>;
+}
+
+/** Another branch has other stock, so everything is fetched again. */
+const moved = async () => { await store().set('catalogAt', ''); await sync(); };
+
+const put = (settings: Partial<ShopInfo['settings']>) => { const { name, phone, address } = get().me!.shop; return api<{ shop: ShopInfo }>('PUT', 'settings', { name, phone, address, settings }).then((r) => { setShop(r.shop); say(t('রাখা হয়েছে।', 'Saved.')); }); };
+
+function Tax() {
+    const shop = useApp((s) => s.me!.shop);
+    const s = shop.settings;
+    const [v, set] = useState({ vat: s.vat, vat_bp: s.vat_bp as number | null, vat_bin: s.vat_bin ?? '' });
+    const [p, setP] = useState({ points: s.points, point_per: s.point_per as number | null, point_value: s.point_value as number | null });
+    const [busy, run] = useBusy();
+    return <><div className="panel pad stack"><h2>VAT</h2><Check on={v.vat} onValue={(vat) => set({ ...v, vat })}>{t('দোকান VAT নিবন্ধিত, বিলে VAT দেখাবে', 'The shop is VAT registered. Show VAT on bills')}</Check>
+        {v.vat && <><div className="grid2"><Field label={t('দোকানের BIN', 'BIN of the shop')}><Text inputMode="numeric" value={v.vat_bin} onValue={(vat_bin) => set({ ...v, vat_bin })} maxLength={30} /></Field><Field label={t('সাধারণ হার', 'Usual rate')} hint={t('কোনো মালের আলাদা হার থাকলে মালের পাতায় বসান', 'An item with its own rate has it on its page')}><NumberBox places={2} unit="%" value={v.vat_bp} onValue={(vat_bp) => set({ ...v, vat_bp })} /></Field></div>
+            <p className="soft">{t('আপনার বিক্রির দামের ভেতরেই VAT ধরা হবে, কাস্টমারের বিল বাড়বে না। রসিদের পাতা থেকে মূসক-৬.৩ চালান প্রিন্ট করা যাবে।', 'VAT is counted inside your prices, so bills do not grow. Mushak-6.3 is printed from the receipt.')}</p></>}
+        <Btn look="main" busy={busy} disabled={v.vat && (!v.vat_bin.trim() || v.vat_bp === null || v.vat_bp > 10000)} onClick={() => run(() => put({ vat: v.vat, vat_bp: v.vat_bp ?? 0, vat_bin: v.vat_bin.trim() || null }))}>{t('রাখুন', 'Save')}</Btn></div>
+        {shop.plan?.features.loyalty && <div className="panel pad stack"><h2>{t('নিয়মিত কাস্টমারের পয়েন্ট', 'Points for regular customers')}</h2><Check on={p.points} onValue={(points) => setP({ ...p, points })}>{t('বিলে কাস্টমারের নাম থাকলে পয়েন্ট জমবে', 'Bills with a customer earn points')}</Check>
+            {p.points && <><div className="grid2"><Field label={t('কত টাকায় ১ পয়েন্ট', 'Taka for 1 point')}><Money value={p.point_per} onValue={(point_per) => setP({ ...p, point_per })} /></Field><Field label={t('১ পয়েন্টের দাম', 'Worth of 1 point')}><Money value={p.point_value} onValue={(point_value) => setP({ ...p, point_value })} /></Field></div>
+                {!!p.point_per && !!p.point_value && <p className="note">{t(`${taka(100000)} কিনলে ${taka(Math.floor(100000 / p.point_per) * p.point_value)} ফেরত পাবেন।`, `Buying for ${taka(100000)} gives ${taka(Math.floor(100000 / p.point_per) * p.point_value)} back.`)}</p>}</>}
+            <Btn look="main" busy={busy} disabled={p.points && (!p.point_per || p.point_per < 100 || !p.point_value)} onClick={() => run(() => put({ points: p.points, point_per: p.point_per ?? s.point_per, point_value: p.point_value ?? s.point_value }))}>{t('রাখুন', 'Save')}</Btn></div>}</>;
+}
+
+function NoticePart() {
+    const s = useApp((x) => x.me!.shop.settings);
+    const of = useLoad(() => api<NoticeList>('GET', 'notices'), []);
+    const [mute, setMute] = useState(s.mute);
+    const [bp, setBp] = useState<number | null>(s.alert_discount_bp);
+    const [hour, setHour] = useState(s.summary_hour);
+    const [busy, run] = useBusy();
+    const kinds: [string, string][] = [['summary', t('রাতে দিনের হিসাব', 'The sums of the day, at night')], ['cash', t('ক্যাশ ক্লোজিংয়ে গরমিল', 'Cash that does not match')], ['void', t('কর্মচারী বিল বাতিল করলে', 'Staff cancelled a bill')], ['discount', t('বেশি ছাড় দিলে', 'A large discount')], ['price', t('কেউ দাম বদলালে', 'Somebody changed a price')], ['stock', t('স্টক কমিয়ে বা মিলিয়ে লিখলে', 'Stock written off or corrected')], ['low', t('মাল ফুরিয়ে এলে', 'Goods running out')]];
+    return <><div className="panel pad stack"><h2>{t('কোন খবর চান', 'What do you want to know?')}</h2>{kinds.map(([k, name]) => <Check key={k} on={!mute.includes(k)} onValue={(on) => setMute(on ? mute.filter((m) => m !== k) : [...mute, k])}>{name}</Check>)}
+        <div className="grid2"><Field label={t('কত শতাংশের বেশি ছাড়ে জানাব', 'Tell me of discounts above')}><NumberBox places={2} unit="%" value={bp} onValue={setBp} /></Field><Field label={t('দিনের হিসাব কখন', 'Sums of the day at')}><select className="input" value={hour} onChange={(e) => setHour(+e.target.value)}>{[18, 19, 20, 21, 22, 23].map((h) => <option key={h} value={h}>{clock(`2026-01-01T${h}:00:00+06:00`)}</option>)}</select></Field></div>
+        <Btn look="main" busy={busy} disabled={bp === null || bp > 10000} onClick={() => run(() => put({ mute, alert_discount_bp: bp!, summary_hour: hour }))}>{t('রাখুন', 'Save')}</Btn></div>
+        <Loaded of={of}>{(d) => <PushOffer list={d} onDone={(push) => of.setData({ ...d, push })} />}</Loaded></>;
+}
+
+function Branches() {
+    const of = useLoad(() => api<Team>('GET', 'staff'), []);
+    const limit = useApp((s) => s.me!.shop.plan?.limits.branches ?? null);
+    const [open, setOpen] = useState<{ id?: number; name: string; address: string } | null>(null);
+    const [busy, run] = useBusy();
+    return <Loaded of={of}>{(d) => <><div className="head"><p className="soft grow">{t('প্রতিটি শাখার স্টক ও ক্যাশ আলাদা। কোন ডিভাইস কোন শাখার তা “ডিভাইস” থেকে ঠিক করুন।', 'Each branch has its own stock and cash. Choose the branch of a device under “Devices”.')}</p>{(limit === null || d.branches.length < limit) && <Btn look="main" onClick={() => setOpen({ name: '', address: '' })}>{t('নতুন শাখা', 'New branch')}</Btn>}</div>
+        <div className="panel"><table className="list"><tbody>{d.branches.map((b) => <tr key={b.id} className="tap" onClick={() => setOpen({ id: b.id, name: b.name, address: b.address ?? '' })}><td><b>{b.name}</b><div className="soft small">{b.address}</div></td><td className="num soft">{t(`${digits(d.devices.filter((x) => x.branch_id === b.id && !x.revoked).length)}টি ডিভাইস`, `${d.devices.filter((x) => x.branch_id === b.id && !x.revoked).length} devices`)}</td></tr>)}</tbody></table></div>
+        {open && <Box title={open.id ? t('শাখার তথ্য', 'Branch') : t('নতুন শাখা', 'New branch')} onClose={() => setOpen(null)} foot={<Btn look="main" big busy={busy} disabled={!open.name.trim()} onClick={() => run(async () => { of.setData(await api('POST', 'branches', { ...open, address: open.address || null })); setOpen(null); void sync(); })}>{t('রাখুন', 'Save')}</Btn>}><Field label={t('নাম', 'Name')}><Text autoFocus value={open.name} onValue={(name) => setOpen({ ...open, name })} maxLength={120} placeholder={t('যেমন: বাজার শাখা', 'For example: Market branch')} /></Field><Field label={t('ঠিকানা', 'Address')}><Text value={open.address} onValue={(address) => setOpen({ ...open, address })} maxLength={190} /></Field></Box>}</>}</Loaded>;
+}
+
+/** Everything the shop has written, as files the owner keeps. */
+function Export() {
+    const [as, setAs] = useState<'xlsx' | 'csv'>('xlsx');
+    const [now, setNow] = useState('');
+    const kinds: [string, string][] = [['products', t('মালপত্র ও দাম', 'Goods and prices')], ['stock', t('স্টকের ওঠানামা', 'Stock movements')], ['sales', t('সব বিল', 'All bills')], ['sale_items', t('বিলের মালের তালিকা', 'Items of the bills')], ['payments', t('বিলের টাকা কীভাবে এসেছে', 'How bills were paid')], ['customers', t('কাস্টমার ও বাকি', 'Customers and dues')], ['dues', t('বাকির খাতা', 'The due book')], ['suppliers', t('সাপ্লায়ারের খাতা', 'The supplier book')], ['cash', t('ক্যাশ ও অ্যাকাউন্ট', 'Cash and accounts')]];
+    const MONEY = /^(retail|wholesale|due|subtotal|discount|rounding|total|vat|unit_price|amount|cost)$/;
+    const take = async (kind: string, name: string) => {
+        setNow(kind);
+        try {
+            const rows: Record<string, string | number | null>[] = [];
+            for (let page = 1, more = true; more; page++) { const r = await api<{ rows: typeof rows; more: boolean }>('GET', `export/${kind}?page=${page}`, undefined, 60); rows.push(...r.rows); more = r.more; }
+            if (!rows.length) return say(t('এখানে এখনো কিছু লেখা নেই।', 'Nothing is written here yet.'));
+            const cols = Object.keys(rows[0]);
+            saveTable(`${name} ${todayYmd()}`, [cols, ...rows.map((r) => cols.map((c) => (r[c] !== null && MONEY.test(c) ? Number(r[c]) / 100 : r[c])))], as);
+        } catch (e) { say(problem(e), true); } finally { setNow(''); }
+    };
+    return <><p className="soft">{t('আপনার দোকানের সব হিসাব আপনার। যখন খুশি নামিয়ে রাখুন। টাকার ঘর টাকায়, ওজন গ্রামে।', 'All of it is yours. Money is in taka, weights are in grams.')}</p><Pick value={as} onValue={setAs} options={[['xlsx', 'Excel'], ['csv', 'CSV']]} />
+        <div className="panel"><table className="list"><tbody>{kinds.map(([k, name]) => <tr key={k}><td><b>{name}</b></td><td className="num"><Btn busy={now === k} disabled={!!now} onClick={() => void take(k, name)}>{t('নামান', 'Download')}</Btn></td></tr>)}</tbody></table></div></>;
 }
 
 /** Once a month is checked, nobody can change it by mistake. */

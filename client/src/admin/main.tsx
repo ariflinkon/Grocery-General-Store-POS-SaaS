@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, Palette, SignOut, SlidersHorizontal, Stack, Storefront } from '@phosphor-icons/react';
+import { ArrowsLeftRight, ChartBar, PaperPlaneTilt, Palette, SignOut, SlidersHorizontal, Stack, Storefront } from '@phosphor-icons/react';
 import { useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { brandName, getBrand, loadBrand, onBrand } from '../lib/brand';
@@ -6,6 +6,7 @@ import { getLang, setLang, t } from '../lib/i18n';
 import { Btn, Field, Text, Toasts, useBusy, useLang, usePath } from '../ui/kit';
 import { Branding } from './Branding';
 import { Channels } from './Channels';
+import { Messaging, Usage } from './Messaging';
 import { Plans } from './Plans';
 import { api, getToken, onToken, setToken } from './session';
 import { Shops, System } from './Shops';
@@ -31,7 +32,7 @@ function SignIn() {
 
 function Panel() {
     const [at] = usePath();
-    const all = [['shops', t('দোকান', 'Shops'), Storefront, Shops], ['branding', t('ব্র্যান্ডিং', 'Branding'), Palette, Branding], ['channels', t('চ্যানেল কন্ট্রোল', 'Channel control'), ArrowsLeftRight, Channels], ['plans', t('প্যাকেজ', 'Packages'), Stack, Plans], ['system', t('সিস্টেম', 'System'), SlidersHorizontal, System]] as const;
+    const all = [['shops', t('দোকান', 'Shops'), Storefront, Shops], ['branding', t('ব্র্যান্ডিং', 'Branding'), Palette, Branding], ['channels', t('চ্যানেল কন্ট্রোল', 'Channel control'), ArrowsLeftRight, Channels], ['messaging', t('মেসেজের সার্ভিস', 'Message services'), PaperPlaneTilt, Messaging], ['usage', t('মেসেজের হিসাব', 'Message usage'), ChartBar, Usage], ['plans', t('প্যাকেজ', 'Packages'), Stack, Plans], ['system', t('সিস্টেম', 'System'), SlidersHorizontal, System]] as const;
     const here = all.find((x) => x[0] === at) ?? all[0];
     const Page = here[3];
     return <div className="admin"><aside><img src={getBrand()?.logo_dark} alt={brandName()} /><nav>{all.map(([k, name, Icon]) => <a key={k} href={`#/${k}`} aria-current={k === here[0] ? 'page' : undefined}><Icon size={22} />{name}</a>)}</nav>

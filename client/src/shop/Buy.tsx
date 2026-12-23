@@ -61,7 +61,24 @@ function StockIn({ order }: { order: number | null }) {
         void sync();
         if (order !== null) go('buy');
     });
+    const reader = useApp((s) => !!s.me!.ai);
+    /** Fills the list from a photo of the supplier's paper. The person checks every line before it is saved. */
+    const read = (file: File) => run(async () => {
+        const f = new FormData();
+        f.append('photo', file);
+        const { paper } = await api<{ paper: { supplier: string | null; invoice_no: string | null; items: { written: string; product_id: number | null; unit_id: number | null; qty_k: number | null; cost: number | null }[] } }>('POST', 'ai/paper', f, 120);
+        const unknown: string[] = [];
+        const found = paper.items.flatMap((i): Line[] => { const product = products.find((p) => p.id === i.product_id); const unit = product?.units.find((u) => u.id === i.unit_id) ?? product?.units[0]; if (!product || !unit || !i.qty_k) { unknown.push(i.written); return []; } return [{ key: ++keys, product, unit, qty: mulDiv(i.qty_k, unit.factor, 1000), free: 0, cost: i.cost, expiry: '', batch_no: '', mrp: null, retail: null }]; });
+        setLines([...lines, ...found]);
+        if (paper.supplier && !supplier) setSupplier(paper.supplier);
+        if (paper.invoice_no && !invoice) setInvoice(paper.invoice_no);
+        setUnread(unknown);
+        say(t(`${digits(found.length)}টি মাল পড়া গেছে। চালানের সাথে মিলিয়ে নিন।`, `${found.length} items were read. Check them against the paper.`));
+    });
+    const [unread, setUnread] = useState<string[]>([]);
     return <>
+        {reader && <label className="btn">{busy ? t('চালান পড়া হচ্ছে…', 'Reading…') : t('চালানের ছবি থেকে তুলুন', 'Read it from a photo of the paper')}<input type="file" accept="image/*" capture="environment" className="hide" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = ''; }} /></label>}
+        {unread.length > 0 && <p className="note">{t(`এগুলো দোকানের মালের সাথে মেলেনি, নিজে যোগ করুন: ${unread.join(', ')}`, `These match nothing in the shop. Add them yourself: ${unread.join(', ')}`)}</p>}
         <div className="panel">{lines.length > 0 && <table className="list"><tbody>{lines.map((l) => <tr key={l.key} className="tap" onClick={() => setOpen(l)}><td><b>{nameOf(l.product)}</b><div className="soft small">{qtyOf({ qty: l.qty, base: l.product.base, factor: l.unit.factor, unit_bn: l.unit.name_bn, unit_en: l.unit.name_en })}{l.free > 0 && ` + ${t('ফ্রি', 'free')} ${qtyOf({ qty: l.free, base: l.product.base, factor: l.unit.factor, unit_bn: l.unit.name_bn, unit_en: l.unit.name_en })}`}{l.cost !== null && ` · ${t('পড়েছে', 'cost')} ${taka(each(l))}/${baseName(l.product.base, true)}`}{l.expiry && ` · ${dateOf(l.expiry)}`}</div></td><td className="num money">{l.cost === null ? <span className="tag warn">{t('দাম লিখুন', 'Write the price')}</span> : taka(l.cost)}</td><td style={{ width: 50 }}><button type="button" className="icon" aria-label={t('বাদ দিন', 'Remove')} onClick={(e) => { e.stopPropagation(); setLines(lines.filter((x) => x.key !== l.key)); }}><Trash size={20} /></button></td></tr>)}</tbody><tfoot><tr><td>{t('মোট', 'Total')}</td><td className="num" style={{ fontSize: 24 }}>{taka(total)}</td><td /></tr></tfoot></table>}
             <div style={{ padding: 12 }}><Btn full look={lines.length ? 'plain' : 'go'} big={!lines.length} onClick={() => setOpen('new')}><Plus size={22} />{lines.length ? t('আরেকটি মাল', 'Another item') : t('কী মাল এল?', 'What came in?')}</Btn></div></div>
         {lines.length > 0 && <div className="panel pad stack">

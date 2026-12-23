@@ -8,8 +8,8 @@ import { api } from './session';
 
 interface Plan { id?: number; code: string; name_bn: string; name_en: string; sort: number; active: boolean; trial_days: number; price_month: number | null; price_half: number | null; price_year: number | null; limits: Record<string, number | null>; features: Record<string, boolean>; channels: Record<string, { allowed: boolean; quota: number }>; shops?: number }
 interface Data { features: string[]; limits: string[]; channels: string[]; plans: Plan[] }
-const featureName = (f: string) => (({ wholesale: t('পাইকারি দাম', 'Wholesale prices'), repacking: t('প্যাকেট করা', 'Repacking'), stock_audit: t('স্টক মেলানো', 'Stock count'), barcode_labels: t('বারকোড স্টিকার', 'Barcode stickers') }) as Record<string, string>)[f] ?? f;
-const limitName = (l: string) => (({ users: t('কতজন ব্যবহার করবেন', 'People'), products: t('কত রকম মাল', 'Items') }) as Record<string, string>)[l] ?? l;
+const featureName = (f: string) => (({ wholesale: t('পাইকারি দাম', 'Wholesale prices'), repacking: t('প্যাকেট করা', 'Repacking'), stock_audit: t('স্টক মেলানো', 'Stock count'), barcode_labels: t('বারকোড স্টিকার', 'Barcode stickers'), offers: t('অফার ও কম্বো', 'Offers and combos'), loyalty: t('পয়েন্ট ও মেম্বার', 'Points and members'), delivery: t('হোম ডেলিভারি', 'Home delivery'), staff_pay: t('হাজিরা ও বেতন', 'Attendance and pay'), branches: t('একাধিক শাখা', 'Several branches') }) as Record<string, string>)[f] ?? f;
+const limitName = (l: string) => (({ users: t('কতজন ব্যবহার করবেন', 'People'), products: t('কত রকম মাল', 'Items'), branches: t('কয়টি শাখা', 'Branches') }) as Record<string, string>)[l] ?? l;
 
 export function Plans() {
     const of = useLoad(() => api<Data>('GET', 'admin/plans'), []);

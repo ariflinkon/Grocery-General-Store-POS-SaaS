@@ -5,7 +5,7 @@ import { findCode, overCap, readScaleLabel, search } from './scan';
 import { phone880, waLink } from './share';
 
 const unit = (o = {}) => ({ id: 1, name_bn: 'কেজি', name_en: 'kg', factor: 1000, retail: 6800, wholesale: null, mrp: null, gov_price: null, is_default: true, barcodes: [], ...o });
-const product = (o = {}): Product => ({ id: 1, name_bn: 'মিনিকেট চাল', name_en: 'Miniket rice', shortcode: 'mc', plu: 12, base: 'g', category: 'চাল', low_stock: 0, track_expiry: false, on_price_list: true, active: true, stock: 0, units: [unit()], ...o }) as Product;
+const product = (o = {}): Product => ({ id: 1, name_bn: 'মিনিকেট চাল', name_en: 'Miniket rice', shortcode: 'mc', plu: 12, base: 'g', category: 'চাল', low_stock: 0, track_expiry: false, on_price_list: true, active: true, vat_bp: null, stock: 0, units: [unit()], ...o }) as Product;
 
 test('money and weight as people write them', () => {
     expect(taka(12345678, 'bn')).toBe('৳১,২৩,৪৫৬.৭৮');

@@ -231,6 +231,7 @@ kbd { font: 600 12px/18px var(--font); padding: 0 6px; border: 1px solid var(--l
 @media (max-width: 820px) {
     .only-phone { display: revert !important; }
     .btn.only-phone, .icon.only-phone { display: inline-flex !important; }
+    .quick a.only-phone { display: flex !important; }
     .no-phone { display: none !important; }
     .bar { height: 48px; padding: 0 var(--s3); }
     .bar nav { display: none; }
@@ -385,3 +386,17 @@ progress::-moz-progress-bar { background: var(--primary); }
     .lots:not(.two) > div { grid-template-columns: minmax(0, 1fr) 84px 92px 34px; }
     .lots .icon { width: 34px; }
 }
+
+/* offers, notices, attendance */
+.note.free { width: 100%; border-block: 0; border-right: 0; text-align: left; }
+.bar .bell { position: relative; text-decoration: none; }
+.bar .bell b { position: absolute; top: 9px; left: 11px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 18px; text-align: center; }
+table.month { border-collapse: collapse; font-size: 14px; width: 100%; }
+.month th { font-weight: 500; color: var(--ink-soft); }
+.month tbody th { position: sticky; left: 0; background: var(--surface); text-align: left; padding: 6px 12px; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.month td, .month thead th:not(:first-child) { min-width: 26px; height: 32px; text-align: center; border-left: 1px solid var(--line); }
+.month tbody tr { border-top: 1px solid var(--line); }
+.month .here { color: var(--primary); }
+.month .half, .month .leave { background: var(--accent-soft); }
+.month .absent { background: var(--danger-soft); color: var(--danger); }
+@media (max-width: 820px) { .bar .bell b { top: 5px; } .dun .acts.chips button { flex: 1; padding-inline: 4px; white-space: nowrap; } }

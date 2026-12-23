@@ -5,7 +5,7 @@ import { api, can, useApp } from '../lib/store';
 import { Loaded, useLoad } from '../ui/kit';
 import type { Alerts } from './Stock';
 
-interface Day { bills: number; sold: number; net: number; profit: number; due_given: number; due_received: number; due_total: number; hours: number[] }
+interface Day { bills: number; sold: number; net: number; profit: number; due_given: number; due_received: number; due_total: number; hours: number[]; deliveries: number; notices: number }
 
 export function Today() {
     const shop = useApp((s) => s.me!.shop);
@@ -28,6 +28,7 @@ export function Today() {
                         <div><span>{t('আজ বাকি আদায়', 'Due received today')}</span><b>{taka(d.due_received)}</b></div>
                         <div><span>{t('মোট বাকি পাওনা', 'All dues')}</span><b className={d.due_total > 0 ? 'red' : ''}>{taka(d.due_total)}</b></div>
                     </div>
+                    {(d.deliveries > 0 || d.notices > 0) && <div className="row wrap">{d.deliveries > 0 && <a className="btn" href="#/bills/delivery">{t(`${digits(d.deliveries)}টি ডেলিভারি বাকি`, `${d.deliveries} deliveries open`)}</a>}{d.notices > 0 && can('settings') && <a className="btn" href="#/notices">{t(`${digits(d.notices)}টি নতুন খবর`, `${d.notices} new notices`)}</a>}</div>}
                     <p className="small soft">{t(`হিসাব ${clock(new Date().toISOString())} পর্যন্ত`, `As of ${clock(new Date().toISOString())}`)}</p>
                 </>}</Loaded>
             </div>

@@ -1,4 +1,4 @@
-import type { Customer, LocalSale, Me, Product } from './types';
+import type { Customer, LocalSale, Me, Offer, Product } from './types';
 import { api, ApiError, get, keepMe, set, store } from './store';
 
 const KEEP = 300;     // stored bills kept for reprinting without internet
@@ -60,17 +60,18 @@ export async function reload() {
 }
 
 async function pull() {
-    const since = await store().get<string>('catalogAt');
+    const since = await store().get<string>('catalogAt');       // empty: everything again
     const [me, c] = await Promise.all([
         api<Me>('GET', 'me'),
-        api<{ at: string; products: Product[]; customers: Customer[]; categories: string[] }>('GET', 'catalog' + (since ? '?since=' + encodeURIComponent(since) : ''), undefined, 60),
+        api<{ at: string; products: Product[]; customers: Customer[]; categories: string[]; offers: Offer[] }>('GET', 'catalog' + (since ? '?since=' + encodeURIComponent(since) : ''), undefined, 60),
     ]);
     keepMe(me);
     await store().raiseMemo(me.device.code, me.device.last_no);
     await store().putCatalog(c.products, c.customers, !since, c.at);
     await store().set('categories', c.categories);
+    await store().set('offers', c.offers);
     if (c.products.length || c.customers.length || !since) set({ products: await store().products(), customers: await store().customers() });
-    set({ categories: c.categories, loaded: true });
+    set({ categories: c.categories, offers: c.offers, loaded: true });
 }
 
 export function startSync() {

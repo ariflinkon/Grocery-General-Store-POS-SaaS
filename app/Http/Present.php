@@ -5,6 +5,8 @@ namespace App\Http;
 use App\Models\Batch;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Notice;
 use App\Models\Offer;
 use App\Models\Product;
 use App\Models\ProductUnit;
@@ -31,7 +33,8 @@ class Present
             'shop' => self::shop($shop),
             'share' => app(Channels::class)->shareOn(),
             ...self::extras($user, $shop),
-            'branch' => ['id' => Tenant::branchId(), 'name' => Branch::query()->find(Tenant::branchId())->name, 'count' => Branch::query()->count()],
+            'branch' => ['id' => Tenant::branchId(), 'name' => Branch::query()->find(Tenant::branchId())->name, 'all' => Branch::query()->orderBy('id')->get(['id', 'name'])->map(fn (Branch $b) => ['id' => $b->id, 'name' => $b->name])],
+            'notices' => $user->allows('settings') ? Notice::query()->where('id', '>', $user->notices_seen)->count() : 0,
         ];
     }
 
@@ -104,7 +107,10 @@ class Present
         }
         $back = $s->returns->flatMap->items->groupBy('sale_item_id')->map->sum('qty');
 
+        $d = Delivery::query()->where('sale_id', $s->id)->first();
+
         return $row + [
+            'delivery' => $d ? ['name' => $d->name, 'phone' => $d->phone, 'address' => $d->address, 'charge' => $d->charge, 'note' => $d->note] : null,
             'tier' => $s->tier, 'subtotal' => $s->subtotal, 'discount' => $s->discount, 'rounding' => $s->rounding, 'vat' => $s->vat, 'buyer_bin' => $s->buyer_bin, 'void_reason' => $s->void_reason, 'token' => $s->link_revoked ? null : $s->public_token,
             'items' => $s->items->map(fn (SaleItem $i) => ['id' => $i->id, 'product_id' => $i->product_id, 'name_bn' => $i->name_bn, 'name_en' => $i->name_en, 'unit_bn' => $i->unit_bn, 'unit_en' => $i->unit_en, 'base' => $i->base, 'factor' => $i->factor,
                 'qty' => $i->qty, 'unit_price' => $i->unit_price, 'discount' => $i->discount, 'total' => $i->total, 'net' => $i->net, 'offer' => $i->offer_off, 'vat_bp' => $i->vat_bp, 'vat' => $i->vat, 'returned_qty' => (int) ($back[$i->id] ?? 0)]),

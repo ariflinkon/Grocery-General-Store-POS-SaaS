@@ -2,7 +2,7 @@ import { digits, qtyOf, taka, when } from '../domain/format';
 import { type Lang, t } from './i18n';
 import type { Method, Receipt } from './types';
 
-export const METHOD: Record<Method, [string, string]> = { cash: ['নগদ টাকা', 'Cash'], bkash: ['বিকাশ', 'bKash'], nagad: ['নগদ অ্যাপ', 'Nagad'], rocket: ['রকেট', 'Rocket'], card: ['কার্ড', 'Card'], due: ['বাকি', 'Due'], exchange: ['বদলের জমা', 'Exchange'] };
+export const METHOD: Record<Method, [string, string]> = { cash: ['নগদ টাকা', 'Cash'], bkash: ['বিকাশ', 'bKash'], nagad: ['নগদ অ্যাপ', 'Nagad'], rocket: ['রকেট', 'Rocket'], card: ['কার্ড', 'Card'], due: ['বাকি', 'Due'], exchange: ['বদলের জমা', 'Exchange'], points: ['পয়েন্ট', 'Points'], cod: ['ডেলিভারিতে দেবেন', 'Cash on delivery'] };
 export const methodName = (m: Method) => t(...METHOD[m]);
 
 const FONT = "'Anek Bangla Variable'";
@@ -55,11 +55,16 @@ export async function drawReceipt(r: Receipt, width: number, lang: Lang, footer:
         center(r.shop.name, base + 11, 700);
         if (r.shop.address) center(r.shop.address, base - 3);
         if (r.shop.phone) center(T('মোবাইল: ', 'Mobile: ') + digits(r.shop.phone.replace(/^880/, '0'), lang), base - 3);
+        if (r.bin) center(`BIN ${digits(r.bin, lang)}`, base - 3);
         if (note) center(note, base, 700);
         rule(false);
         pair(`${T('মেমো', 'Memo')} ${r.memo_no}`, when(r.sold_at, lang), base - 3);
         if (r.customer) pair(T('কাস্টমার', 'Customer'), r.customer.name, base - 3);
         if (r.seller) pair(T('বিক্রেতা', 'Sold by'), r.seller, base - 3);
+        if (r.delivery) {
+            font(base - 3, 600);
+            for (const l of wrap(`${T('পৌঁছে দিন:', 'Deliver to:')} ${[r.delivery.name, r.delivery.phone && digits(r.delivery.phone.replace(/^880/, '0'), lang), r.delivery.address, r.delivery.note].filter(Boolean).join(', ')}`, W - 2 * pad)) { y += base * 1.25; text(l, pad); }
+        }
         rule(false);
         for (const i of r.items) {
             font(base, 600);
@@ -67,7 +72,7 @@ export async function drawReceipt(r: Receipt, width: number, lang: Lang, footer:
             for (const l of wrap(name, W - 2 * pad)) { y += base * 1.35; text(l, pad); }
             const unit = lang === 'bn' ? i.unit_bn : i.unit_en;
             pair(`${qtyOf(i, lang)} × ${taka(i.unit_price, lang, false)}/${unit}`, taka(i.total, lang, false), base - 1);
-            if (i.discount) pair(T('ছাড়', 'Discount'), taka(-i.discount, lang, false), base - 3);
+            if (i.discount) pair(i.offer === i.discount ? T('অফার', 'Offer') : T('ছাড়', 'Discount'), taka(-i.discount, lang, false), base - 3);
         }
         rule(true);
         if (r.discount || r.rounding) pair(T('মালের দাম', 'Subtotal'), taka(r.subtotal, lang, false));
@@ -75,12 +80,14 @@ export async function drawReceipt(r: Receipt, width: number, lang: Lang, footer:
         if (r.rounding) pair(T('রাউন্ডিং', 'Rounding'), taka(r.rounding, lang, false));
         y += 4;
         pair(T('মোট', 'Total'), taka(r.total, lang), base + 12, 700);
+        if (r.vat != null) pair(T('এর মধ্যে VAT', 'VAT included'), taka(r.vat, lang, false), base - 3);
         rule(true);
         for (const p of r.payments) {
             if (!p.amount) continue;
             pair(METHOD[p.method][lang === 'bn' ? 0 : 1], taka(p.amount, lang, false), base, p.method === 'due' ? 700 : 400);
             if (p.tendered && p.tendered > p.amount) { pair(T('দিয়েছেন', 'Given'), taka(p.tendered, lang, false), base - 3); pair(T('ফেরত', 'Change'), taka(p.tendered - p.amount, lang, false), base - 3); }
         }
+        if (r.delivery?.charge) pair(T('ডেলিভারি চার্জ (আলাদা)', 'Delivery charge (extra)'), taka(r.delivery.charge, lang, false));
         y += 12;
         center(footer || T('ধন্যবাদ, আবার আসবেন', 'Thank you, come again'), base - 1, 600);
         return Math.ceil(y + 24);

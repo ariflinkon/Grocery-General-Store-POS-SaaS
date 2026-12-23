@@ -6,22 +6,28 @@ import { t } from '../lib/i18n';
 import { methodName } from '../lib/receipt';
 import { api, can, get, setCart, store, useApp } from '../lib/store';
 import { reload, sync } from '../lib/sync';
-import type { LocalSale, Method, Payment, Receipt, ReceiptItem } from '../lib/types';
+import type { Address, LocalSale, Method, Payment, Receipt, ReceiptItem } from '../lib/types';
 import { Box, Btn, Check, DateBox, Empty, Field, go, Loaded, NumberBox, Pick, say, Text, useBusy, useLoad } from '../ui/kit';
+import { Deliveries } from './Deliveries';
 import { ReceiptBox } from './dialogs';
+import { SendAuto } from './Messages';
+import { Tabs } from './parts';
 
 interface Row { id: number; uuid: string; memo_no: string; sold_at: string; seller: string | null; customer: { name: string; phone: string | null; uuid: string } | null; total: number; status: string; flags: string[]; payments: Payment[]; returned: number }
 interface Item extends ReceiptItem { id: number; product_id: number; net: number; returned_qty: number }
-interface Full extends Row { subtotal: number; discount: number; rounding: number; void_reason: string | null; token: string | null; items: Item[] }
+interface Full extends Row { subtotal: number; discount: number; rounding: number; void_reason: string | null; token: string | null; vat: number | null; buyer_bin: string | null; delivery: Address | null; items: Item[] }
 
 export function Bills({ id }: { id?: string }) {
+    const deliver = useApp((s) => !!s.me!.shop.plan?.features.delivery);
     if (id === 'stuck') return <Stuck />;
-    return id ? <Bill id={+id} /> : <BillList />;
+    if (id === 'delivery') return <div className="sheet-page"><h1>{t('ডেলিভারি', 'Deliveries')}</h1><Which here="delivery" /><Deliveries /></div>;
+    return id ? <Bill id={+id} /> : <BillList tabs={deliver} />;
 }
+const Which = ({ here }: { here: string }) => <Tabs at="bills" here={here} all={[['', t('বিল', 'Bills')], ['delivery', t('ডেলিভারি', 'Deliveries')]]} />;
 
-const toReceipt = (s: Full): Receipt => { const { name, phone, address, logo } = get().me!.shop; return { ...s, shop: { name, phone, address, logo } }; };
+const toReceipt = (s: Full): Receipt => { const { name, phone, address, logo } = get().me!.shop; return { ...s, bin: s.vat == null ? null : get().me!.shop.settings.vat_bin, shop: { name, phone, address, logo } }; };
 
-function BillList() {
+function BillList({ tabs }: { tabs: boolean }) {
     const [date, setDate] = useState(todayYmd());
     const [q, setQ] = useState('');
     const online = useApp((s) => s.online);
@@ -32,6 +38,7 @@ function BillList() {
     const waiting = local.filter((s) => s.status === 'waiting');
     return <div className="sheet-page">
         <div className="head"><h1 className="grow">{t('বিল', 'Bills')}</h1><div style={{ width: 170 }}><DateBox value={date} max={todayYmd()} onValue={(d) => d && setDate(d)} label={t('তারিখ', 'Date')} /></div><div style={{ width: 240 }}><Text value={q} onValue={setQ} placeholder={t('মেমো, নাম বা মোবাইল', 'Memo, name or mobile')} type="search" /></div></div>
+        {tabs && <Which here="" />}
         {waiting.length > 0 && <div className="panel"><header><b className="grow">{t('এই ডিভাইসে জমা, ইন্টারনেট এলে চলে যাবে', 'Kept on this device, sent when there is internet')}</b></header><table className="list"><tbody>{waiting.map((s) => <tr key={s.uuid} className="tap" onClick={() => setShow(s.receipt)}><td>{s.memo_no}</td><td>{clock(s.receipt.sold_at)}</td><td>{s.receipt.customer?.name}</td><td className="num money">{taka(s.receipt.total)}</td></tr>)}</tbody></table></div>}
         {!online && !list.data ? <div className="panel"><header><b>{t('ইন্টারনেট নেই। এই ডিভাইসের শেষ বিলগুলো:', 'No internet. The last bills of this device:')}</b></header><table className="list"><tbody>{local.slice(0, 50).map((s) => <tr key={s.uuid} className="tap" onClick={() => setShow(s.receipt)}><td>{s.memo_no}</td><td>{when(s.receipt.sold_at)}</td><td className="num money">{taka(s.receipt.total)}</td></tr>)}</tbody></table></div>
             : <Loaded of={list}>{(d) => d.sales.length ? <div className="panel scroll"><table className="list">
@@ -55,10 +62,12 @@ function Bill({ id }: { id: number }) {
         {s.void_reason && <p className="note bad">{t('বাতিলের কারণ:', 'Reason:')} {s.void_reason}</p>}
         {s.flags.includes('over_mrp') && <p className="note">{t('এই বিলে নির্ধারিত দামের চেয়ে বেশি ধরা হয়েছে।', 'Something in this bill was sold above its fixed price.')}</p>}
         <div className="panel"><table className="list"><tbody>{s.items.map((i) => <tr key={i.id}><td><b>{t(i.name_bn, i.name_en ?? i.name_bn)}</b><div className="small soft">{qtyOf(i)} × {taka(i.unit_price)}{i.returned_qty > 0 && <span className="red"> · {t('ফেরত', 'returned')} {qtyOf({ ...i, qty: i.returned_qty })}</span>}</div></td><td className="num money">{taka(i.total)}</td></tr>)}</tbody>
-            <tfoot>{s.discount > 0 && <tr><td>{t('ছাড়', 'Discount')}</td><td className="num">{taka(-s.discount)}</td></tr>}<tr><td>{t('মোট', 'Total')}</td><td className="num" style={{ fontSize: 24 }}>{taka(s.total)}</td></tr></tfoot></table></div>
+            <tfoot>{s.discount > 0 && <tr><td>{t('ছাড়', 'Discount')}</td><td className="num">{taka(-s.discount)}</td></tr>}<tr><td>{t('মোট', 'Total')}</td><td className="num" style={{ fontSize: 24 }}>{taka(s.total)}</td></tr>{s.vat !== null && <tr><td>{t('এর মধ্যে VAT', 'VAT included')}</td><td className="num">{taka(s.vat)}</td></tr>}</tfoot></table></div>
+        {s.delivery && <p className="note">{t('পৌঁছাবে:', 'Deliver to:')} <b>{s.delivery.name}</b>, {s.delivery.address} <a href="#/bills/delivery">{t('ডেলিভারি দেখুন', 'See deliveries')}</a></p>}
         <p>{s.payments.map((p) => `${methodName(p.method)} ${taka(p.amount)}`).join(' · ')}</p>
         <div className="row wrap">
             <Btn look="main" onClick={() => setOpen('receipt')}><Icon size={20} />{t('রসিদ', 'Receipt')}</Btn>
+            {s.status !== 'void' && <SendAuto kind="receipt" sale_id={s.id} />}
             {s.status !== 'void' && s.items.some((i) => i.returned_qty < i.qty) && <Btn onClick={() => setOpen('return')}><ArrowUUpLeft size={20} />{t('মাল ফেরত বা বদল', 'Return or exchange')}</Btn>}
             {s.status !== 'void' && can('void') && !s.returned && <Btn look="bad" onClick={() => setOpen('void')}><Prohibit size={20} />{t('বিল বাতিল', 'Cancel the bill')}</Btn>}
             {can('approve') && <Btn look="bare" busy={busy} onClick={() => run(async () => bill.setData(await api('POST', `sales/${id}/link`, { revoked: !!s.token })))}><LinkBreak size={20} />{s.token ? t('রসিদের লিংক বন্ধ করুন', 'Switch off the receipt link') : t('রসিদের লিংক চালু করুন', 'Switch on the receipt link')}</Btn>}

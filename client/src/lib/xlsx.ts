@@ -69,3 +69,10 @@ export function saveFile(blob: Blob, name: string) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
+
+/** The same rows as text. A leading = + - @ in a name would run as a formula in Excel, so such text gets a quote in front. */
+export function writeCsv(rows: Cell[][]): Blob {
+    const cell = (v: Cell) => { const s = v === null ? '' : typeof v === 'string' && /^[=+\-@\t]/.test(v) ? `'${v}` : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    return new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+}
+export const saveTable = (name: string, rows: Cell[][], as: 'xlsx' | 'csv' = 'xlsx') => saveFile(as === 'csv' ? writeCsv(rows) : writeSheet(name, rows), `${name}.${as}`);

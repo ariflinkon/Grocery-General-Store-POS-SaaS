@@ -29,3 +29,15 @@ self.addEventListener('fetch', (e) => {
     }
     e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((kept) => kept || fetch(e.request)));
 });
+self.addEventListener('push', (e) => {
+    const m = e.data ? e.data.json() : {};
+    e.waitUntil(self.registration.showNotification(m.title || '', { body: m.body || '', data: m.link || 'notices', lang: 'bn' }));
+});
+self.addEventListener('notificationclick', (e) => {
+    e.notification.close();
+    const to = new URL('./index.html#/' + e.notification.data, location.href).href;
+    e.waitUntil(self.clients.matchAll({ type: 'window' }).then((all) => {
+        const open = all.find((c) => !c.url.includes('admin.html'));
+        return open ? open.focus().then((c) => c.navigate(to)) : self.clients.openWindow(to);
+    }));
+});

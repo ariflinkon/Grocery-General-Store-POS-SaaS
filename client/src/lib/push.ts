@@ -1,0 +1,18 @@
+import { getLang, t } from './i18n';
+import { api } from './store';
+
+const bytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+/** Push messages of the browser. Only the owner's own device gets them, and only after it said yes. */
+export async function startPush(key: string) {
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error(t('ব্রাউজারে নোটিফিকেশনের অনুমতি দেওয়া হয়নি।', 'The browser did not get permission to show notifications.'));
+    const worker = await navigator.serviceWorker.ready;
+    await (await worker.pushManager.getSubscription())?.unsubscribe();
+    const made = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
+    await api('POST', 'notices/push', { kind: 'web', address: JSON.stringify(made), lang: getLang() });
+}
+
+export async function stopPush() {
+    await api('POST', 'notices/push', {});
+    await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe();
+}

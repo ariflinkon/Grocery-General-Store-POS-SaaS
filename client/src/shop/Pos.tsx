@@ -1,10 +1,10 @@
 import { kindName } from '../lib/kinds';
-import { Barcode, CaretLeft, ClockCounterClockwise, MagnifyingGlass, Minus, Pause, Plus, ShoppingCartSimple, User, X } from '@phosphor-icons/react';
+import { Barcode, CaretLeft, ClockCounterClockwise, Gift, MagnifyingGlass, Minus, Pause, Plus, ShoppingCartSimple, User, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { amountOf, clock, digits, latin, qtyOf, taka } from '../domain/format';
 import { findCode, mainUnit, overCap, priceFor, search } from '../domain/scan';
 import { t } from '../lib/i18n';
-import { addToCart, discountBp, editLine, hold, resume, setTier, sums } from '../lib/sell';
+import { addToCart, discountBp, editLine, freeToAdd, hold, isMember, resume, setTier, sums } from '../lib/sell';
 import { can, get, set, setCart, store, useApp, usePending } from '../lib/store';
 import { sync } from '../lib/sync';
 import type { Product, Receipt, Unit } from '../lib/types';
@@ -20,6 +20,8 @@ export function Pos() {
     const sales = useApp((s) => s.sales);
     const categories = useApp((s) => s.categories);
     const cart = useApp((s) => s.cart);
+    const customers = useApp((s) => s.customers);
+    useApp((s) => s.offers);        // a new offer changes the sums
     const held = useApp((s) => s.held);
     const shop = useApp((s) => s.me!.shop);
     const pending = usePending();
@@ -50,8 +52,16 @@ export function Pos() {
         addToCart({ product, unit: u });
         setQ('');
     };
+    const choose = (customer: typeof cart.customer) => {
+        setCart({ ...get().cart, customer });
+        const known = get().customers.find((c) => c.uuid === customer?.uuid);
+        if (known && known.tier !== get().cart.tier && shop.plan?.features.wholesale) setTier(known.tier);
+    };
     const code = (raw: string): boolean => {
-        const found = findCode(latin(raw.trim()), products, shop.settings);
+        const typed = latin(raw.trim());
+        const found = findCode(typed, products, shop.settings);
+        const card = found ? undefined : customers.find((c) => c.member_no === typed);
+        if (card) { choose({ uuid: card.uuid, name: card.name, phone: card.phone }); say(t(`${card.name}-এর কার্ড`, `Card of ${card.name}`)); return true; }
         if (!found) return false;
         if (found.qty === undefined) pick(found.product, found.product.base === 'pc' ? found.unit : found.unit.factor > 1000 ? found.unit : undefined);
         else if (!priceFor(found.unit, cart.tier)) pick(found.product);
@@ -75,6 +85,9 @@ export function Pos() {
     useEffect(() => { const f = (e: KeyboardEvent) => keys.current(e); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, []);
 
     const b = sums(cart);
+    const offered = b.offers.reduce((a, o) => a + o.off, 0);
+    const free = freeToAdd(cart, b.offers);
+    const buyer = customers.find((c) => c.uuid === cart.customer?.uuid);
     const limit = get().me!.user.discount_limit_bp;
     const blocked = !can('approve') && discountBp(cart) > limit;
     const ended = !shop.writable || (!!shop.access_until && Date.parse(shop.access_until) < Date.now());
@@ -118,7 +131,7 @@ export function Pos() {
         <section className={`memo ${memo ? 'open' : ''}`} aria-label={t('বিল', 'Bill')}>
             <header>
                 <button type="button" className="icon only-phone" onClick={() => setMemo(false)} aria-label={t('ফিরুন', 'Back')}><CaretLeft size={24} /></button>
-                <button type="button" className="btn bare grow" style={{ justifyContent: 'flex-start', minWidth: 0 }} onClick={() => setOpen({ what: 'customer' })}><User size={20} /><span className="cut">{cart.customer?.name ?? t('কাস্টমার দিন', 'Add a customer')}</span><kbd className="no-phone">F3</kbd></button>
+                <button type="button" className="btn bare grow" style={{ justifyContent: 'flex-start', minWidth: 0 }} onClick={() => setOpen({ what: 'customer' })}><User size={20} /><span className="cut">{cart.customer?.name ?? t('কাস্টমার দিন', 'Add a customer')}</span>{isMember(buyer) && <span className="tag">{t('মেম্বার', 'Member')}</span>}<kbd className="no-phone">F3</kbd></button>
                 {cart.customer && <button type="button" className="icon" onClick={() => setCart({ ...cart, customer: null })} aria-label={t('কাস্টমার বাদ', 'Remove the customer')}><X size={18} /></button>}
                 {shop.plan?.features.wholesale && <Pick value={cart.tier} options={[['retail', t('খুচরা', 'Retail')], ['wholesale', t('পাইকারি', 'Wholesale')]]} onValue={setTier} />}
             </header>
@@ -135,6 +148,7 @@ export function Pos() {
                                 : <button type="button" className="qtybtn" onClick={() => setOpen({ what: 'line', key: l.key })}>{qtyOf(l)}</button>}
                             <span>× {taka(l.price)}{l.base !== 'pc' || l.factor > 1 ? `/${t(l.unit_bn, l.unit_en)}` : ''}</span>
                             {l.discount > 0 && <span className="tag warn">{t('ছাড়', 'Off')} {taka(l.discount)}</span>}
+                            {b.offers[i].off > 0 && <span className="tag">{t('অফার', 'Offer')} {taka(b.offers[i].off)}</span>}
                             {cap && <span className="tag bad">{t('সর্বোচ্চ', 'Max')} {taka(cap)}</span>}
                             {p && l.qty > left && <span className="tag warn">{t('স্টকে', 'In stock')} {amountOf(Math.max(left, 0), l.base)}</span>}
                         </div>
@@ -142,6 +156,8 @@ export function Pos() {
                 })}
             </div>
             <div className="total">
+                {free && <button type="button" className="note row free" onClick={() => addToCart({ product: free.product, unit: mainUnit(free.product), qty: free.qty })}><Gift size={22} /><span className="grow">{t(`${free.product.name_bn} ${amountOf(free.qty, free.product.base)} ফ্রি পাবেন`, `${free.product.name_en ?? free.product.name_bn} ${amountOf(free.qty, free.product.base)} is free`)}</span><b>{t('যোগ করুন', 'Add')}</b></button>}
+                {offered > 0 && <div className="sumrow"><span>{t('অফারে কমেছে', 'Saved by offers')}</span><span>{taka(offered)}</span></div>}
                 <div className="sumrow"><button type="button" disabled={!cart.lines.length} onClick={() => setOpen({ what: 'discount' })}>{t('ছাড়', 'Discount')} <kbd className="no-phone">F4</kbd></button><span className={blocked ? 'red' : ''}>{cart.discount ? taka(-cart.discount) : '—'}</span></div>
                 {b.rounding !== 0 && <div className="sumrow"><span>{t('রাউন্ডিং', 'Rounding')}</span><span>{taka(b.rounding)}</span></div>}
                 {cart.exchange && <div className="sumrow"><span>{t('বদলের জমা', 'From the exchange')}</span><span>{taka(-Math.min(cart.exchange.amount, b.total))}</span></div>}
@@ -155,9 +171,7 @@ export function Pos() {
         {line && <EditLine line={line} onClose={back} onSave={(c) => editLine(line.key, c)} onRemove={() => setCart({ ...cart, lines: cart.lines.filter((l) => l !== line) })} />}
         {(open?.what === 'pay' || open?.what === 'customer-then-pay') && <Pay onClose={back} onCustomer={() => setOpen({ what: 'customer-then-pay' })} onDone={(receipt, change) => { setMemo(false); setOpen({ what: 'done', receipt, change }); }} />}
         {(open?.what === 'customer' || open?.what === 'customer-then-pay') && <ChooseCustomer onClose={() => (open.what === 'customer-then-pay' ? setOpen({ what: 'pay' }) : back())} onDone={(customer) => {
-            setCart({ ...cart, customer });
-            const known = get().customers.find((c) => c.uuid === customer?.uuid);
-            if (known && known.tier !== cart.tier && shop.plan?.features.wholesale) setTier(known.tier);
+            choose(customer);
             if (open.what === 'customer-then-pay') setOpen({ what: 'pay' }); else back();
         }} />}
         {open?.what === 'done' && <ReceiptBox fresh receipt={open.receipt} change={open.change} onClose={back} />}

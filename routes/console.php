@@ -2,6 +2,8 @@
 
 use App\Domain\Reports;
 use App\Models\Admin;
+use App\Models\Batch;
+use App\Models\Product;
 use App\Models\Shop;
 use App\Services\AutoMessages;
 use App\Services\Backup;
@@ -48,6 +50,14 @@ Artisan::command('pos:summaries {--hour= : as if it were this hour in Dhaka}', f
     Shop::query()->with('plan')->where('access_until', '>', now())->where('status', '!=', 'suspended')->lazyById()->filter(fn (Shop $s) => (int) $s->setting('summary_hour') === $hour)->each(function (Shop $shop) use ($now, $notices, $reports, $messages) {
         $owner = $shop->users()->where(['role' => 'owner', 'active' => true])->first();
         $owner && Tenant::run($shop, $owner, function () use ($shop, $now, $notices, $reports, $messages) {
+            $low = Product::query()->where('active', true)->where('low_stock', '>', 0)->whereColumn('stock_qty', '<=', 'low_stock')->count();
+            $old = Batch::query()->where('qty_on_hand', '>', 0)->whereNotNull('expiry')->where('expiry', '<=', $now->copy()->addDays(7)->toDateString())->distinct()->count('product_id');
+            if ($low + $old > 0) {
+                $notices->tell($shop, 'low', ['মাল তোলার সময় হয়েছে', 'Time to look at the stock'], Show::pair(fn (Show $s) => implode(' ', array_filter([
+                    $low ? $s->digits($low).$s->t('টি মাল ফুরিয়ে আসছে।', ' items are running low.') : '',
+                    $old ? $s->digits($old).$s->t('টি মালের মেয়াদ ৭ দিনের মধ্যে শেষ বা শেষ হয়ে গেছে।', ' items expire within 7 days or already have.') : '',
+                ]))), 'stock', 'low:'.$now->toDateString());
+            }
             $d = $reports->summary($now);
             if ($d['bills'] === 0 && $d['due_received'] === 0) {
                 return;

@@ -6,7 +6,7 @@ import { methodName } from '../lib/receipt';
 import { api, can, useApp, usePending } from '../lib/store';
 import { sync } from '../lib/sync';
 import type { Customer, Method } from '../lib/types';
-import { Box, Btn, DateBox, Empty, Field, go, Money, Pick, say, Text, useBusy } from '../ui/kit';
+import { Box, Btn, Check, DateBox, Empty, Field, go, Money, Pick, say, Text, useBusy } from '../ui/kit';
 import { Ages, Empties, Halkhata, OldBook, Remind } from './DueMore';
 import { Page } from './DuePage';
 import { Tabs } from './parts';
@@ -71,16 +71,19 @@ export function Receive({ customer, due, halkhata, onClose }: { customer: Custom
 
 export function EditCustomer({ customer, onClose, onDone }: { customer?: Customer; onClose: () => void; onDone: (c: Customer) => void }) {
     const wholesale = useApp((s) => !!s.me!.shop.plan?.features.wholesale);
-    const [v, set] = useState({ uuid: customer?.uuid ?? crypto.randomUUID(), name: customer?.name ?? '', phone: customer?.phone?.replace(/^880/, '0') ?? '', address: customer?.address ?? '', tier: customer?.tier ?? 'retail', due_date: customer?.due_date ?? null, credit_limit: customer?.credit_limit ?? null });
+    const [v, set] = useState({ uuid: customer?.uuid ?? crypto.randomUUID(), name: customer?.name ?? '', phone: customer?.phone?.replace(/^880/, '0') ?? '', address: customer?.address ?? '', tier: customer?.tier ?? 'retail', due_date: customer?.due_date ?? null, credit_limit: customer?.credit_limit ?? null, email: customer?.email ?? '', no_messages: customer?.no_messages ?? false });
+    const messages = useApp((s) => s.me!.messages);
     const [old, setOld] = useState<number | null>(null);
     const [busy, run] = useBusy();
-    const save = () => run(async () => { const r = await api<{ customer: Customer }>('POST', 'customers', { ...v, opening_due: customer ? undefined : old ?? 0 }); await sync(); onDone(r.customer); });
+    const save = () => run(async () => { const r = await api<{ customer: Customer }>('POST', 'customers', { ...v, ...(messages ? { email: v.email || null } : { email: undefined, no_messages: undefined }), opening_due: customer ? undefined : old ?? 0 }); await sync(); onDone(r.customer); });
     return <Box title={customer ? t('কাস্টমারের তথ্য', 'Customer') : t('নতুন কাস্টমার', 'New customer')} onClose={onClose} foot={<Btn look="main" big busy={busy} disabled={!v.name.trim()} onClick={save}>{t('রাখুন', 'Save')}</Btn>}>
         <Field label={t('নাম', 'Name')}><Text autoFocus value={v.name} onValue={(name) => set({ ...v, name })} maxLength={120} /></Field>
         <Field label={t('মোবাইল', 'Mobile')}><Text value={v.phone} onValue={(phone) => set({ ...v, phone })} inputMode="tel" maxLength={20} /></Field>
         <Field label={t('ঠিকানা', 'Address')}><Text value={v.address} onValue={(address) => set({ ...v, address })} maxLength={190} /></Field>
         {wholesale && <Field label={t('কোন দামে নেন', 'Which price')}><Pick value={v.tier} onValue={(tier) => set({ ...v, tier })} options={[['retail', t('খুচরা', 'Retail')], ['wholesale', t('পাইকারি', 'Wholesale')]]} /></Field>}
         {can('approve') && <Field label={t('সর্বোচ্চ কত বাকি দেবেন', 'Credit limit')} hint={t('খালি রাখলে সীমা নেই', 'Empty means no limit')}><Money value={v.credit_limit} onValue={(credit_limit) => set({ ...v, credit_limit })} /></Field>}
+        {messages?.includes('email') && <Field label={t('ইমেইল', 'E-mail')}><Text type="email" value={v.email} onValue={(email) => set({ ...v, email })} maxLength={190} /></Field>}
+        {messages && <Check on={v.no_messages} onValue={(no_messages) => set({ ...v, no_messages })}>{t('মেসেজ চান না', 'Does not want messages')}</Check>}
         {!customer && <Field label={t('পুরোনো খাতায় বাকি ছিল', 'Due in the old book')} hint={t('না থাকলে খালি রাখুন', 'Leave empty if none')}><Money value={old} onValue={setOld} /></Field>}
     </Box>;
 }

@@ -1,7 +1,7 @@
 import { kindName } from '../lib/kinds';
 import { Barcode as Bars, ListChecks, Package, PencilSimple, Plus, Printer, Tag, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
-import { amountOf, baseName, type Base, dateOf, digits, taka, todayYmd } from '../domain/format';
+import { amountOf, baseName, type Base, dateOf, digits, plain, taka, todayYmd } from '../domain/format';
 import { overCap, search } from '../domain/scan';
 import { t } from '../lib/i18n';
 import { ownBarcode, printLabels, printPriceList, type Sheet } from '../lib/prints';
@@ -120,7 +120,8 @@ function Edit({ product }: { product?: Product }) {
     const categories = useApp((s) => s.categories);
     const features = useApp((s) => s.me!.shop.plan?.features);
     const [uuid] = useState(() => crypto.randomUUID());
-    const [v, set] = useState({ name_bn: product?.name_bn ?? '', name_en: product?.name_en ?? '', category: product?.category ?? '', shortcode: product?.shortcode ?? '', plu: product?.plu ?? null, low_stock: product?.low_stock || null, track_expiry: product?.track_expiry ?? false, on_price_list: product?.on_price_list ?? false, active: product?.active ?? true });
+    const [v, set] = useState({ name_bn: product?.name_bn ?? '', name_en: product?.name_en ?? '', category: product?.category ?? '', shortcode: product?.shortcode ?? '', plu: product?.plu ?? null, low_stock: product?.low_stock || null, track_expiry: product?.track_expiry ?? false, on_price_list: product?.on_price_list ?? false, active: product?.active ?? true, vat_bp: product?.vat_bp ?? null });
+    const vat = useApp((s) => s.me!.shop.settings);
     const [base, setBase] = useState<Base>(product?.base ?? 'pc');
     const [units, setUnits] = useState<Draft[]>(() => product?.units.map((u) => ({ ...u, barcodes: [...u.barcodes], key: ++keys })) ?? [FIRST.pc()]);
     const [open, setOpen] = useState<{ qty: number | null; cost: number | null; expiry: string }>({ qty: null, cost: null, expiry: '' });
@@ -167,6 +168,7 @@ function Edit({ product }: { product?: Product }) {
         </section>
         <div className="panel pad stack">
             <Field label={t('কত কমলে জানাব?', 'Warn when stock falls to')}><QtyBox base={base} value={v.low_stock} onValue={(low_stock) => set({ ...v, low_stock })} /></Field>
+            {vat.vat && <Field label={t('VAT-এর হার', 'VAT rate')} hint={t(`খালি রাখলে দোকানের হার ${plain(vat.vat_bp, 2)}%। VAT না থাকলে ০ লিখুন।`, `Empty means the rate of the shop, ${plain(vat.vat_bp, 2)}%. Write 0 when there is none.`)}><NumberBox places={2} unit="%" value={v.vat_bp} onValue={(vat_bp) => set({ ...v, vat_bp })} /></Field>}
             <Check on={v.track_expiry} onValue={(track_expiry) => set({ ...v, track_expiry })}>{t('মেয়াদ দেখে রাখব', 'This item has an expiry date')}</Check>
             <Check on={v.on_price_list} onValue={(on_price_list) => set({ ...v, on_price_list })}>{t('দৈনিক মূল্যতালিকায় থাকবে', 'On the daily price list')}</Check>
             {product && <Check on={v.active} onValue={(active) => set({ ...v, active })}>{t('দোকানে বেচি', 'We sell this')}</Check>}

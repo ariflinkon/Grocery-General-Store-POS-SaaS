@@ -14,10 +14,11 @@ export interface Alerts { low: (Row & { id: number; stock: number; low_stock: nu
 
 export function Stock({ tab = '' }: { tab?: string }) {
     const has = useApp((s) => s.me!.shop.plan?.features) ?? {};
-    const all = [['', t('কী ফুরাচ্ছে', 'Running out')], ...(has.stock_audit ? [['count', t('স্টক মেলান', 'Count stock')]] : []), ...(has.repacking ? [['repack', t('প্যাকেট করা', 'Repack')]] : []), ['loss', t('নষ্ট ও ঘাটতি', 'Damage & loss')], ['history', t('আগের কাজ', 'History')]] as [string, string][];
+    const branches = useApp((s) => s.me!.branch.all.length);
+    const all = [['', t('কী ফুরাচ্ছে', 'Running out')], ...(has.stock_audit ? [['count', t('স্টক মেলান', 'Count stock')]] : []), ...(has.repacking ? [['repack', t('প্যাকেট করা', 'Repack')]] : []), ['loss', t('নষ্ট ও ঘাটতি', 'Damage & loss')], ...(branches > 1 ? [['move', t('শাখায় পাঠান', 'To a branch')]] : []), ['history', t('আগের কাজ', 'History')]] as [string, string][];
     const here = all.some(([k]) => k === tab) ? tab : '';
     return <div className="sheet-page slim"><h1>{t('স্টক', 'Stock')}</h1><Tabs at="stock" here={here} all={all} />
-        {here === '' ? <Running /> : here === 'count' ? <Count /> : here === 'repack' ? <Repack /> : here === 'loss' ? <Loss /> : <History />}</div>;
+        {here === '' ? <Running /> : here === 'count' ? <Count /> : here === 'repack' ? <Repack /> : here === 'loss' ? <Loss /> : here === 'move' ? <MoveGoods /> : <History />}</div>;
 }
 
 function Running() {
@@ -105,10 +106,35 @@ function Loss() {
         <Btn look="main" big busy={busy} disabled={!product || !qty} onClick={save}>{t('স্টক থেকে বাদ দিন', 'Take it off the stock')}</Btn></div>;
 }
 
+/** Goods for another branch. They keep their cost and expiry, and are there at once. */
+function MoveGoods() {
+    const here = useApp((s) => s.me!.branch);
+    const others = here.all.filter((b) => b.id !== here.id);
+    const [to, setTo] = useState(others[0].id);
+    const [rows, setRows] = useState<{ p: Product; qty: number }[]>([]);
+    const [product, setProduct] = useState<Product | null>(null);
+    const [qty, setQty] = useState<number | null>(null);
+    const [note, setNote] = useState('');
+    const [uuid, setUuid] = useState(() => crypto.randomUUID());
+    const [busy, run] = useBusy();
+    const add = () => { if (product && qty) { setRows([...rows.filter((r) => r.p.id !== product.id), { p: product, qty }]); setProduct(null); setQty(null); } };
+    const send = () => run(async () => {
+        await api('POST', 'stock/transfer', { uuid, to_branch_id: to, note: note.trim() || null, items: rows.map((r) => ({ product_id: r.p.id, qty: r.qty })) });
+        say(t(`${others.find((b) => b.id === to)!.name}-এ পাঠানো হয়েছে।`, `Sent to ${others.find((b) => b.id === to)!.name}.`));
+        setRows([]); setNote(''); setUuid(crypto.randomUUID());
+        void sync();
+    });
+    return <><div className="panel pad stack"><p>{t('যাচ্ছে', 'From')} <b>{here.name}</b> {t('থেকে', '')}</p><Pick value={to} onValue={setTo} options={others.map((b) => [b.id, b.name])} label={t('কোন শাখায়', 'To')} />
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); add(); }}><PickProduct label={t('কোন মাল', 'Item')} value={product} onValue={(p) => { setProduct(p); setQty(null); }} />{product && <div className="row"><div className="grow"><QtyBox autoFocus base={product.base} value={qty} onValue={setQty} aria-label={t('কত', 'How much')} /></div><Btn look="main" disabled={!qty || qty > product.stock} onClick={add}>{t('লিখুন', 'Add')}</Btn></div>}{product && qty !== null && qty > product.stock && <p className="red">{t('এখানে এত নেই।', 'There is not that much here.')}</p>}</form>
+        {rows.length > 0 && <table className="list"><tbody>{rows.map((r) => <tr key={r.p.id}><td><b>{nameOf(r.p)}</b></td><td className="num">{amountOf(r.qty, r.p.base)}</td><td style={{ width: 50 }}><button type="button" className="icon" aria-label={t('বাদ দিন', 'Remove')} onClick={() => setRows(rows.filter((x) => x !== r))}><Trash size={20} /></button></td></tr>)}</tbody></table>}
+        <Field label={t('কিছু লেখার থাকলে', 'Note')}><Text value={note} onValue={setNote} maxLength={190} /></Field></div>
+        <SaveBar busy={busy} disabled={!rows.length} onSave={send}>{t(`${digits(rows.length)} রকম মাল পাঠান`, `Send ${rows.length} items`)}</SaveBar></>;
+}
+
 interface Doc { id: number; type: string; reason: string | null; by: string; at: string; meta: { product?: string; base?: Base; qty?: number; cost?: number; from?: string; to?: string; items?: { difference: number; cost: number }[] } }
 function History() {
     const of = useLoad(() => api<{ documents: Doc[] }>('GET', 'stock/documents'), []);
-    const name: Record<string, string> = { damage: t('নষ্ট', 'Damaged'), shrink: t('ওজনে কম', 'Weight loss'), repack: t('প্যাকেট করা', 'Repacked'), audit: t('স্টক মেলানো', 'Stock count') };
-    return <Loaded of={of}>{(d) => (d.documents.length ? <div className="panel"><table className="list"><tbody>{d.documents.map((x) => <tr key={x.id}><td><b>{name[x.type] ?? x.type}</b> <span>{x.type === 'repack' ? `${x.meta.from} → ${x.meta.to}` : x.type === 'audit' ? t(`${digits(x.meta.items!.length)}টি মাল, ${digits(x.meta.items!.filter((i) => i.difference).length)}টিতে অমিল`, `${x.meta.items!.length} items, ${x.meta.items!.filter((i) => i.difference).length} different`) : `${x.meta.product}, ${amountOf(x.meta.qty!, x.meta.base!)}`}</span><div className="soft small">{when(x.at)} · {x.by}{x.reason && ` · ${x.reason}`}</div></td><td className="num">{x.type !== 'repack' && x.type !== 'audit' && x.meta.cost ? <span className="red">{taka(-x.meta.cost)}</span> : ''}</td></tr>)}</tbody></table></div>
+    const name: Record<string, string> = { damage: t('নষ্ট', 'Damaged'), shrink: t('ওজনে কম', 'Weight loss'), repack: t('প্যাকেট করা', 'Repacked'), audit: t('স্টক মেলানো', 'Stock count'), transfer: t('শাখায় পাঠানো', 'Sent to a branch') };
+    return <Loaded of={of}>{(d) => (d.documents.length ? <div className="panel"><table className="list"><tbody>{d.documents.map((x) => <tr key={x.id}><td><b>{name[x.type] ?? x.type}</b> <span>{x.type === 'repack' ? `${x.meta.from} → ${x.meta.to}` : x.type === 'transfer' ? `${x.meta.from} → ${x.meta.to}, ${t(`${digits(x.meta.items!.length)} রকম মাল`, `${x.meta.items!.length} items`)}` : x.type === 'audit' ? t(`${digits(x.meta.items!.length)}টি মাল, ${digits(x.meta.items!.filter((i) => i.difference).length)}টিতে অমিল`, `${x.meta.items!.length} items, ${x.meta.items!.filter((i) => i.difference).length} different`) : `${x.meta.product}, ${amountOf(x.meta.qty!, x.meta.base!)}`}</span><div className="soft small">{when(x.at)} · {x.by}{x.reason && ` · ${x.reason}`}</div></td><td className="num">{!['repack', 'audit', 'transfer'].includes(x.type) && x.meta.cost ? <span className="red">{taka(-x.meta.cost)}</span> : ''}</td></tr>)}</tbody></table></div>
         : <Empty icon={<ClockCounterClockwise size={40} />} title={t('এখনো কিছু লেখা হয়নি', 'Nothing written yet')} />)}</Loaded>;
 }

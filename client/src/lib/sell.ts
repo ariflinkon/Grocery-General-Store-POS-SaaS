@@ -1,12 +1,50 @@
-import { bill, lineTotal, qtyForAmount } from '../domain/calc';
+import { bill, lineTotal, mulDiv, qtyForAmount } from '../domain/calc';
+import { todayYmd } from '../domain/format';
+import { applyOffers } from '../domain/offers';
 import type { Found } from '../domain/scan';
 import { mainUnit, priceFor } from '../domain/scan';
 import { emptyCart, get, set, setCart, store } from './store';
 import { sync } from './sync';
-import type { Cart, CartLine, ListItem, LocalSale, Payment, Product, Unit } from './types';
+import type { Cart, CartLine, Customer, ListItem, LocalSale, Offer, Payment, Product, Unit } from './types';
 
-export const sums = (cart: Cart, roundTo = get().me?.shop.settings.round_to ?? 100) =>
-    bill(cart.lines.map((l) => ({ qty: l.qty, price: l.price, factor: l.factor, discount: l.discount, amount: l.amount })), cart.discount, roundTo);
+export const isMember = (c: Customer | undefined) => !!c?.member_no && (!c.member_until || c.member_until >= todayYmd());
+
+function running(cart: Cart): Offer[] {
+    const { offers, customers } = get();
+    const day = todayYmd();
+    const member = isMember(customers.find((c) => c.uuid === cart.customer?.uuid));
+    return offers.filter((o) => !o.ended && o.starts_on <= day && (!o.ends_on || o.ends_on >= day) && (member || !o.members_only));
+}
+
+/** The customer has earned something free that is not in the bill yet. */
+export function freeToAdd(cart: Cart, applied: { offer_id: number | null }[]): { offer: Offer; product: Product; qty: number } | null {
+    for (const offer of running(cart)) {
+        const { product_id, qty, free_product_id, free_qty } = offer.rule;
+        if (offer.kind !== 'free' || applied.some((a) => a.offer_id === offer.id)) continue;
+        const bought = cart.lines.some((l, i) => l.product_id === product_id && applied[i].offer_id === null && l.amount === null && l.price === l.list && l.qty >= qty!);
+        const product = bought && get().products.find((p) => p.id === free_product_id && p.active);
+        if (product && priceFor(mainUnit(product), cart.tier)) {
+            const has = cart.lines.find((l) => l.product_id === product.id)?.qty ?? 0;
+            const missing = (product_id === free_product_id ? qty! : 0) + free_qty! - has;
+            if (missing > 0) return { offer, product, qty: missing };
+        }
+    }
+    return null;
+}
+
+/** What the offers of today take off each line. A line's own `discount` stays what a person gave. */
+export function offersOn(cart: Cart): { off: number; offer_id: number | null }[] {
+    const now = running(cart);
+    if (!now.length) return cart.lines.map(() => ({ off: 0, offer_id: null }));
+    const kind = new Map(get().products.map((p) => [p.id, p.category]));
+    return applyOffers(cart.lines.map((l) => ({ product_id: l.product_id, category: kind.get(l.product_id) ?? null, qty: l.qty, price: l.price, factor: l.factor, amount: l.amount, at_list: l.price === l.list })), now)
+        .map((o, i) => { const l = cart.lines[i]; return { ...o, off: Math.min(o.off, (l.amount ?? lineTotal(l.qty, l.price, l.factor)) - l.discount) }; });
+}
+
+export function sums(cart: Cart, roundTo = get().me?.shop.settings.round_to ?? 100) {
+    const offers = offersOn(cart);
+    return { ...bill(cart.lines.map((l, i) => ({ qty: l.qty, price: l.price, factor: l.factor, discount: l.discount + offers[i].off, amount: l.amount })), cart.discount, roundTo), offers };
+}
 
 export function lineOf(product: Product, unit: Unit, qty: number, amount: number | null, cart: Cart): CartLine {
     const price = priceFor(unit, cart.tier);
@@ -68,7 +106,7 @@ export async function fillCart(items: ListItem[], customer: Cart['customer'], ti
     return missing;
 }
 
-/** How far the bill is below the shop's prices, as the server counts it, in 1/100 percent. */
+/** How far the bill is below the shop's prices, offers left out, as the server counts it, in 1/100 percent. */
 export function discountBp(cart: Cart): number {
     let full = 0;
     let given = cart.discount;
@@ -85,23 +123,27 @@ const token = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8
 
 /** Finishes the bill on this device. It is kept before anything is printed, and sent when there is internet. */
 export async function finish(payments: Payment[]): Promise<LocalSale> {
-    const { cart, me } = get();
+    const { cart, me, products } = get();
     if (!me) throw new Error('Not signed in.');
     const b = sums(cart);
     const uuid = crypto.randomUUID();
     const soldAt = new Date().toISOString();
     const publicToken = token();
+    // The rate goes along, so the tax on the paper and in the books is the same even if a rate changes before the bill is sent.
+    const rate = (l: CartLine) => (me.shop.settings.vat ? products.find((p) => p.id === l.product_id)?.vat_bp ?? me.shop.settings.vat_bp : null);
+    const tax = cart.lines.map((l, i) => { const bp = rate(l); return { vat_bp: bp, vat: bp === null ? 0 : mulDiv(b.lines[i].net, bp, 10000 + bp) }; });
     const sale = await store().addSale(me.device.code, (no) => {
         const memo_no = `${me.device.code}-${String(no).padStart(6, '0')}`;
         return {
             uuid, memo_no, at: Date.now(), status: 'waiting',
             payload: {
-                uuid, memo_no, sold_at: soldAt, seller_id: me.user.id, tier: cart.tier, public_token: publicToken, discount: cart.discount, rounding: b.rounding, total: b.total, customer: cart.customer,
-                items: cart.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, qty: l.qty, unit_price: l.price, discount: l.discount, amount: l.amount })), payments,
+                uuid, memo_no, sold_at: soldAt, seller_id: me.user.id, tier: cart.tier, public_token: publicToken, discount: cart.discount, rounding: b.rounding, total: b.total, customer: cart.customer, delivery: cart.delivery ?? null, buyer_bin: cart.buyer_bin || null,
+                items: cart.lines.map((l, i) => ({ product_id: l.product_id, unit_id: l.unit_id, qty: l.qty, unit_price: l.price, discount: l.discount + b.offers[i].off, offer: b.offers[i].off, amount: l.amount, vat_bp: tax[i].vat_bp })), payments,
             },
             receipt: {
                 memo_no, sold_at: soldAt, seller: me.user.name, customer: cart.customer && { name: cart.customer.name, phone: cart.customer.phone }, subtotal: b.subtotal, discount: cart.discount, rounding: b.rounding, total: b.total, payments, token: publicToken,
-                items: cart.lines.map((l, i) => ({ name_bn: l.name_bn, name_en: l.name_en, unit_bn: l.unit_bn, unit_en: l.unit_en, base: l.base, factor: l.factor, qty: l.qty, unit_price: l.price, discount: l.discount, total: b.lines[i].total })),
+                items: cart.lines.map((l, i) => ({ name_bn: l.name_bn, name_en: l.name_en, unit_bn: l.unit_bn, unit_en: l.unit_en, base: l.base, factor: l.factor, qty: l.qty, unit_price: l.price, discount: l.discount + b.offers[i].off, offer: b.offers[i].off, total: b.lines[i].total, net: b.lines[i].net, ...tax[i] })),
+                vat: me.shop.settings.vat ? tax.reduce((a, x) => a + x.vat, 0) : null, bin: me.shop.settings.vat ? me.shop.settings.vat_bin : null, buyer_bin: cart.buyer_bin || null, delivery: cart.delivery ?? null,
                 shop: { name: me.shop.name, phone: me.shop.phone, address: me.shop.address, logo: me.shop.logo },
             },
         };
