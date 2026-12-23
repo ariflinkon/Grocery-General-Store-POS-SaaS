@@ -11,9 +11,15 @@ class Show
 
     private const MONTHS = ['জানু', 'ফেব', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্ট', 'অক্টো', 'নভে', 'ডিসে'];
 
-    public const METHODS = ['cash' => ['নগদ টাকা', 'Cash'], 'bkash' => ['বিকাশ', 'bKash'], 'nagad' => ['নগদ অ্যাপ', 'Nagad'], 'rocket' => ['রকেট', 'Rocket'], 'card' => ['কার্ড', 'Card'], 'due' => ['বাকি', 'Due'], 'exchange' => ['বদলের জমা', 'Exchange']];
+    public const METHODS = ['cash' => ['নগদ টাকা', 'Cash'], 'bkash' => ['বিকাশ', 'bKash'], 'nagad' => ['নগদ অ্যাপ', 'Nagad'], 'rocket' => ['রকেট', 'Rocket'], 'card' => ['কার্ড', 'Card'], 'due' => ['বাকি', 'Due'], 'exchange' => ['বদলের জমা', 'Exchange'], 'points' => ['পয়েন্ট', 'Points'], 'cod' => ['ডেলিভারিতে', 'On delivery']];
 
     public function __construct(private bool $bangla = true) {}
+
+    /** @return array{0: string, 1: string} the same text in Bangla and in English */
+    public static function pair(callable $text): array
+    {
+        return [$text(new self), $text(new self(false))];
+    }
 
     public function t(string $bn, ?string $en): string
     {
@@ -48,6 +54,19 @@ class Show
         $unit = $this->t($item->unit_bn, $item->unit_en);
 
         return $item->qty % $item->factor === 0 ? $this->digits(intdiv($item->qty, $item->factor)).(preg_match('/^[\d০-৯]/u', $unit) ? ' × ' : ' ').$unit : $this->digits($item->qty).' '.$this->t('পিস', 'pc');
+    }
+
+    /** Kilograms, litres or pieces, with a sign when it is negative. */
+    public function amount(int $qty, string $base): string
+    {
+        [$n, $sign] = [abs($qty), $qty < 0 ? '−' : ''];
+        if ($base === 'pc') {
+            return $sign.$this->digits($n).$this->t(' পিস', ' pc');
+        }
+        $small = $n < 1000;
+
+        return $sign.$this->digits($small ? $n : rtrim(rtrim(intdiv($n, 1000).'.'.str_pad((string) ($n % 1000), 3, '0', STR_PAD_LEFT), '0'), '.')).' '
+            .($base === 'g' ? $this->t($small ? 'গ্রাম' : 'কেজি', $small ? 'g' : 'kg') : $this->t($small ? 'মিলি' : 'লিটার', $small ? 'ml' : 'l'));
     }
 
     /** "2026-12" as ডিসে ২০২৬. */

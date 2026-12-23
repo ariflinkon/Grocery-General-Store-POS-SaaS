@@ -8,7 +8,9 @@ use App\Models\Product;
 use App\Models\ProductBarcode;
 use App\Models\ProductUnit;
 use App\Models\SaleItem;
+use App\Services\Notices;
 use App\Support\Audit;
+use App\Support\Show;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,10 +20,23 @@ class Catalog
 {
     private const PRICES = ['retail', 'wholesale', 'mrp', 'gov_price'];
 
+    /** @var list<array{0: string, 1: int, 2: ?int}> product, price before, price now */
+    private array $changed = [];
+
+    public function __construct(private Notices $notices) {}
+
+    /** One word to the owner for all prices changed in this request. */
+    public function tellOwner(): void
+    {
+        [$rows, $this->changed] = [$this->changed, []];
+        $rows !== [] && $this->notices->byStaff('price', Show::pair(fn (Show $s) => $s->digits(count($rows)).$s->t('টি দাম বদলেছে', ' prices changed')),
+            Show::pair(fn (Show $s) => collect($rows)->take(5)->map(fn ($r) => $r[0].' '.$s->taka($r[1]).$s->t(' থেকে ', ' to ').$s->taka((int) $r[2]))->implode(', ').'. '.Tenant::user()->name), 'goods/prices');
+    }
+
     public function save(?Product $product, array $data): Product
     {
         return DB::transaction(function () use ($product, $data) {
-            $fields = collect($data)->only(['name_bn', 'name_en', 'shortcode', 'plu', 'low_stock', 'track_expiry', 'on_price_list', 'active'])->all();
+            $fields = collect($data)->only(['name_bn', 'name_en', 'shortcode', 'plu', 'vat_bp', 'low_stock', 'track_expiry', 'on_price_list', 'active'])->all();
             $fields['category_id'] = blank($data['category'] ?? null) ? null : Category::query()->firstOrCreate(['name_bn' => $data['category']])->id;
             if ($product === null) {
                 $this->checkLimit(1);
@@ -47,6 +62,7 @@ class Catalog
         $unit->save();
         if ($logged) {
             PriceLog::create(['product_unit_id' => $unit->id, 'retail' => $unit->retail, 'wholesale' => $unit->wholesale, 'user_id' => Tenant::user()->id]);
+            ($before['retail'] ?? null) !== null && $unit->retail !== $before['retail'] && $this->changed[] = [$unit->product->name_bn, $before['retail'], $unit->retail];
             Audit::log('price.change', $unit->product->name_bn, ['unit' => $unit->name_bn, 'from' => $before['retail'] ?? null, 'to' => $unit->retail]);
         }
         $unit->product->touch();   // devices fetch what changed since their last visit

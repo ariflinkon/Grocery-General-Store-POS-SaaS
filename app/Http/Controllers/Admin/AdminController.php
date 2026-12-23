@@ -25,9 +25,9 @@ use Illuminate\Support\Facades\Hash;
 class AdminController extends Controller
 {
     /** What a package may switch on. Only things that exist: a new feature adds itself here. */
-    public const FEATURES = ['wholesale', 'repacking', 'stock_audit', 'barcode_labels'];
+    public const FEATURES = ['wholesale', 'repacking', 'stock_audit', 'barcode_labels', 'offers', 'loyalty', 'delivery', 'staff_pay', 'branches'];
 
-    public const LIMITS = ['users', 'products'];
+    public const LIMITS = ['users', 'products', 'branches'];
 
     public function login(Request $request)
     {

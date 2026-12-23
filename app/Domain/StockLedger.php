@@ -3,6 +3,7 @@
 namespace App\Domain;
 
 use App\Models\Batch;
+use App\Models\Branch;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Support\Tenant;
@@ -142,6 +143,39 @@ class StockLedger
         }
 
         return $total;
+    }
+
+    /**
+     * To another branch: every batch keeps its number, its expiry and its cost.
+     *
+     * @return int what the goods had cost
+     */
+    public function move(Product $product, int $qty, int $toBranch, array $ref): int
+    {
+        [$left, $cost, $from] = [$qty, 0, Tenant::branchId()];
+        foreach ($this->onHand($product) as $batch) {
+            if ($left === 0) {
+                break;
+            }
+            $take = min($left, $batch->qty_on_hand);
+            $part = $this->costOf($batch, $take);
+            $this->write($product, $batch, 'transfer_out', -$take, -$part, $ref);
+            Tenant::inBranch($toBranch, fn () => $this->receive($product, $take, $part, 'transfer_in', ['batch_no' => $batch->batch_no, 'expiry' => $batch->expiry?->format('Y-m-d'), 'mrp' => $batch->mrp], $ref));
+            $cost += $part;
+            $left -= $take;
+        }
+        if ($left > 0) {
+            throw new DomainError('not_enough_stock', "“{$product->name_bn}” এত স্টকে নেই।", "There is not that much “{$product->name_bn}” in stock.", 422, ['product_id' => $product->id, 'branch' => $from]);
+        }
+
+        return $cost;
+    }
+
+    /** @return Collection<int, int> product id => what lies in this branch, only for shops with more than one */
+    public static function branchStock(?int $branchId = null): ?Collection
+    {
+        return Branch::query()->count() < 2 ? null
+            : Batch::query()->where('branch_id', $branchId ?? Tenant::branchId())->groupBy('product_id')->selectRaw('product_id, sum(qty_on_hand) as qty')->pluck('qty', 'product_id')->map(fn ($q) => (int) $q);
     }
 
     /** What this much would have cost, by the newest batch with a known price. */

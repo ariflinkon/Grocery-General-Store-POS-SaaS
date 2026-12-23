@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Shop;
 use App\Domain\Catalog;
 use App\Domain\DomainError;
 use App\Domain\StockIn;
+use App\Domain\StockLedger;
 use App\Http\Controllers\Controller;
 use App\Http\Present;
 use App\Models\Batch;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\DueEntry;
+use App\Models\Offer;
+use App\Models\PointEntry;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Support\Audit;
@@ -35,8 +38,13 @@ class ProductController extends Controller
         $customers = Customer::query()->when($from, fn ($q) => $q->where(fn ($w) => $w->where('updated_at', '>=', $from)->orWhereIn('id', $changed)))->get();
         $due = DueEntry::query()->whereIn('customer_id', $customers->pluck('id'))->groupBy('customer_id')->selectRaw('customer_id, sum(amount) as due')->pluck('due', 'customer_id');
 
-        return ['at' => $now->toIso8601String(), 'products' => $products->map(fn (Product $p) => Present::product($p)), 'categories' => Category::query()->orderBy('sort')->orderBy('id')->pluck('name_bn'),
-            'customers' => $customers->map(fn (Customer $c) => Present::customer($c, (int) ($due[$c->id] ?? 0)))];
+        $points = PointEntry::query()->whereIn('customer_id', $customers->pluck('id'))->groupBy('customer_id')->selectRaw('customer_id, sum(points) as points')->pluck('points', 'customer_id');
+        $here = StockLedger::branchStock();
+
+        return ['at' => $now->toIso8601String(), 'products' => $products->map(fn (Product $p) => Present::product($p, $here)),
+            // Always all of them: there are few, and an ended one must go. Offers that start later come along, so a device without internet has them on the day.
+            'offers' => ! Tenant::shop()->plan?->has('offers') ? [] : Offer::query()->whereNull('ended_at')->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', now('Asia/Dhaka')->toDateString()))->orderBy('id')->get()->map(fn (Offer $o) => Present::offer($o)),  'categories' => Category::query()->orderBy('sort')->orderBy('id')->pluck('name_bn'),
+            'customers' => $customers->map(fn (Customer $c) => Present::customer($c, (int) ($due[$c->id] ?? 0), (int) ($points[$c->id] ?? 0)))];
     }
 
     public function store(Request $request, Catalog $catalog, StockIn $stock)
@@ -58,6 +66,7 @@ class ProductController extends Controller
     {
         $product = Product::query()->findOrFail($id);
         $catalog->save($product, $this->validated($request, $product));
+        $catalog->tellOwner();
 
         return ['product' => $this->fresh($id)];
     }
@@ -94,6 +103,7 @@ class ProductController extends Controller
                 $catalog->setPrice(ProductUnit::query()->findOrFail($row['unit_id']), ['retail' => $row['retail']]);
             }
         });
+        $catalog->tellOwner();
 
         return ['ok' => true];
     }
@@ -106,7 +116,7 @@ class ProductController extends Controller
 
     private function fresh(int $id): array
     {
-        return Present::product(Product::query()->with(['units', 'barcodes', 'category'])->findOrFail($id));
+        return Present::product(Product::query()->with(['units', 'barcodes', 'category'])->findOrFail($id), StockLedger::branchStock());
     }
 
     private function validated(Request $request, ?Product $product): array
@@ -115,7 +125,7 @@ class ProductController extends Controller
         $data = $request->validate([
             'uuid' => 'nullable|uuid', 'name_bn' => 'required|string|max:160', 'name_en' => 'nullable|string|max:160', 'category' => 'nullable|string|max:80',
             'shortcode' => ['nullable', 'string', 'max:20', $own('shortcode')], 'plu' => ['nullable', 'integer', 'min:1', 'max:99999', $own('plu')],
-            'base' => [$product === null ? 'required' : 'prohibited', 'in:g,ml,pc'], 'low_stock' => 'nullable|integer|min:0', 'track_expiry' => 'boolean', 'on_price_list' => 'boolean', 'active' => 'boolean',
+            'vat_bp' => 'nullable|integer|between:0,10000', 'base' => [$product === null ? 'required' : 'prohibited', 'in:g,ml,pc'], 'low_stock' => 'nullable|integer|min:0', 'track_expiry' => 'boolean', 'on_price_list' => 'boolean', 'active' => 'boolean',
             'units' => 'required|array|list|min:1|max:8', 'units.*.id' => 'nullable|integer', 'units.*.name_bn' => 'required|string|max:40', 'units.*.name_en' => 'nullable|string|max:40',
             'units.*.factor' => 'required|integer|min:1|max:100000000', 'units.*.retail' => self::PRICE, 'units.*.wholesale' => self::PRICE, 'units.*.mrp' => self::PRICE, 'units.*.gov_price' => self::PRICE,
             'units.*.is_default' => 'boolean', 'units.*.barcodes' => 'array|max:10', 'units.*.barcodes.*' => 'string|max:40|regex:/^[\x21-\x7E]+$/',

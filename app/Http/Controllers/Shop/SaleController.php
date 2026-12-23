@@ -28,7 +28,9 @@ class SaleController extends Controller
         'customer' => 'nullable|array', 'customer.uuid' => 'required_with:customer|uuid', 'customer.name' => 'nullable|string|max:120', 'customer.phone' => 'nullable|string|max:20',
         'items' => 'required|array|list|min:1|max:300', 'items.*.product_id' => 'required|integer', 'items.*.unit_id' => 'required|integer', 'items.*.qty' => 'required|integer|min:1|max:100000000',
         'items.*.unit_price' => 'required|'.self::MONEY, 'items.*.discount' => 'nullable|'.self::MONEY, 'items.*.amount' => 'nullable|integer|min:1|max:100000000000',
-        'payments' => 'present|array|list|max:8', 'payments.*.method' => 'required|in:cash,bkash,nagad,rocket,card,due,exchange', 'payments.*.amount' => 'required|'.self::MONEY,
+        'items.*.offer' => 'nullable|'.self::MONEY, 'items.*.vat_bp' => 'nullable|integer|between:0,10000', 'buyer_bin' => 'nullable|string|max:30',
+        'delivery' => 'nullable|array', 'delivery.name' => 'required_with:delivery|string|max:120', 'delivery.phone' => 'nullable|string|max:20', 'delivery.address' => 'required_with:delivery|string|max:255', 'delivery.charge' => 'nullable|'.self::MONEY, 'delivery.note' => 'nullable|string|max:190',
+        'payments' => 'present|array|list|max:8', 'payments.*.method' => 'required|in:cash,bkash,nagad,rocket,card,due,exchange,points,cod', 'payments.*.amount' => 'required|'.self::MONEY,
         'payments.*.tendered' => 'nullable|'.self::MONEY, 'payments.*.ref' => 'nullable|string|max:60',
     ];
 
@@ -132,7 +134,8 @@ class SaleController extends Controller
     {
         $int = fn (array $row, array $keys) => array_merge($row, array_map(fn ($v) => $v === null ? null : (int) $v, array_intersect_key($row, array_flip($keys))));
         $d = $int($d, ['seller_id', 'discount', 'rounding', 'total']);
-        $d['items'] = array_map(fn ($i) => $int($i, ['product_id', 'unit_id', 'qty', 'unit_price', 'discount', 'amount']), $d['items']);
+        $d['items'] = array_map(fn ($i) => $int($i, ['product_id', 'unit_id', 'qty', 'unit_price', 'discount', 'amount', 'offer', 'vat_bp']), $d['items']);
+        isset($d['delivery']) && $d['delivery'] = $int($d['delivery'], ['charge']);
         $d['payments'] = array_map(fn ($p) => $int($p, ['amount', 'tendered']), $d['payments']);
 
         return $d;

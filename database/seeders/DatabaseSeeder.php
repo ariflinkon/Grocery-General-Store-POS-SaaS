@@ -16,9 +16,9 @@ class DatabaseSeeder extends Seeder
         $off = array_fill_keys(Channels::AUTO, ['allowed' => false, 'quota' => 0]);
         // The codes are those of the licence panel. Prices are empty on purpose: a package is on the price list once the owner has priced it.
         $plans = [
-            ['starter', 'ছোট দোকান', 'Small shop', 10, 0, ['users' => 3, 'products' => 2000], ['wholesale' => false, 'repacking' => false, 'stock_audit' => false, 'barcode_labels' => true]],
-            ['business', 'জেনারেল স্টোর', 'General store', 20, 0, ['users' => 15, 'products' => null], ['wholesale' => true, 'repacking' => true, 'stock_audit' => true, 'barcode_labels' => true]],
-            ['enterprise', 'মিনি সুপারশপ', 'Mini super shop', 30, 14, ['users' => 50, 'products' => null], ['wholesale' => true, 'repacking' => true, 'stock_audit' => true, 'barcode_labels' => true]],
+            ['starter', 'ছোট দোকান', 'Small shop', 10, 0, ['users' => 3, 'products' => 2000, 'branches' => 1], ['wholesale' => false, 'repacking' => false, 'stock_audit' => false, 'barcode_labels' => true, 'offers' => false, 'loyalty' => false, 'delivery' => false, 'staff_pay' => false, 'branches' => false]],
+            ['business', 'জেনারেল স্টোর', 'General store', 20, 0, ['users' => 15, 'products' => null, 'branches' => 1], ['wholesale' => true, 'repacking' => true, 'stock_audit' => true, 'barcode_labels' => true, 'offers' => true, 'loyalty' => true, 'delivery' => true, 'staff_pay' => true, 'branches' => false]],
+            ['enterprise', 'মিনি সুপারশপ', 'Mini super shop', 30, 14, ['users' => 50, 'products' => null, 'branches' => 5], ['wholesale' => true, 'repacking' => true, 'stock_audit' => true, 'barcode_labels' => true, 'offers' => true, 'loyalty' => true, 'delivery' => true, 'staff_pay' => true, 'branches' => true]],
         ];
         foreach ($plans as [$code, $bn, $en, $sort, $trial, $limits, $features]) {
             Plan::query()->firstOrCreate(['code' => $code], ['name_bn' => $bn, 'name_en' => $en, 'sort' => $sort, 'trial_days' => $trial, 'limits' => $limits, 'features' => $features, 'channels' => $off]);

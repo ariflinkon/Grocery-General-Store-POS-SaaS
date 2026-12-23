@@ -19,6 +19,8 @@ final class Tenant
 
     private static ?Branch $branch = null;
 
+    private static ?int $at = null;
+
     public static function enter(Shop $shop, ?User $user = null, ?Device $device = null): void
     {
         [self::$shop, self::$user, self::$device, self::$branch] = [$shop, $user, $device, null];
@@ -56,7 +58,18 @@ final class Tenant
 
     public static function branchId(): int
     {
-        return self::$device?->branch_id ?? (self::$branch ??= Branch::query()->where('is_default', true)->firstOrFail())->id;
+        return self::$at ?? self::$device?->branch_id ?? (self::$branch ??= Branch::query()->where('is_default', true)->firstOrFail())->id;
+    }
+
+    /** Runs something as if in another branch of the same shop. */
+    public static function inBranch(int $branchId, callable $do): mixed
+    {
+        [$before, self::$at] = [self::$at, Branch::query()->findOrFail($branchId)->id];
+        try {
+            return $do();
+        } finally {
+            self::$at = $before;
+        }
     }
 
     /** Runs something for a shop outside a request: jobs, commands, seeders. */

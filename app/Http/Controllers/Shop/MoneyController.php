@@ -4,19 +4,19 @@ namespace App\Http\Controllers\Shop;
 
 use App\Domain\CashBook;
 use App\Domain\DomainError;
-use App\Domain\StockLedger;
+use App\Domain\Reports;
 use App\Http\Controllers\Controller;
 use App\Models\CashEntry;
 use App\Models\CashSession;
+use App\Models\Delivery;
 use App\Models\DueEntry;
+use App\Models\Notice;
 use App\Models\Sale;
-use App\Models\SaleReturn;
-use App\Models\StockMovement;
-use App\Models\SupplierClaim;
+use App\Services\Notices;
 use App\Support\Audit;
+use App\Support\Show;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 /** The cash drawer, the accounts beside it and the numbers of the day. */
 class MoneyController extends Controller
@@ -79,11 +79,14 @@ class MoneyController extends Controller
             ->map(fn (CashEntry $e) => ['id' => $e->id, 'type' => $e->type, 'amount' => $e->amount, 'category' => $e->category, 'note' => $e->note, 'at' => $e->occurred_at->toIso8601String()])];
     }
 
-    public function closeCash(Request $request, CashBook $cash)
+    public function closeCash(Request $request, CashBook $cash, Notices $notices)
     {
         $data = $request->validate(['counted' => 'required|integer|min:0', 'note' => 'nullable|string|max:190', 'notes' => 'nullable|array', 'notes.*' => 'integer|min:0|max:100000']);
         $session = $cash->close($data['counted'], $data['note'] ?? null, $data['notes'] ?? null);
         Audit::log('cash.close', null, ['counted' => $session->counted, 'expected' => $session->expected]);
+        $gap = $session->counted - $session->expected;
+        $gap !== 0 && $notices->byStaff('cash', Show::pair(fn (Show $s) => $s->t('ক্যাশে ', 'Cash ').$s->taka(abs($gap)).($gap < 0 ? $s->t(' কম', ' short') : $s->t(' বেশি', ' over'))),
+            Show::pair(fn (Show $s) => $s->t('গুনেছেন ', 'Counted by ').Tenant::user()->name.'. '.$s->t('থাকার কথা ', 'Expected ').$s->taka($session->expected).$s->t(', পাওয়া গেছে ', ', found ').$s->taka($session->counted)), 'cash');
 
         return ['closed' => $this->session($session, $cash)];
     }
@@ -101,7 +104,7 @@ class MoneyController extends Controller
 
     // ------------------------------------------------------------------ numbers
 
-    public function dashboard()
+    public function dashboard(Reports $reports)
     {
         $today = now('Asia/Dhaka')->startOfDay();
         $from = $today->copy()->utc();
@@ -109,52 +112,14 @@ class MoneyController extends Controller
         Tenant::user()->allows('reports') || $sales->where('user_id', Tenant::user()->id);
         $out = ['bills' => (clone $sales)->count(), 'sold' => (int) $sales->sum('total')];
         if (Tenant::user()->allows('reports')) {
-            $day = $this->days($today, $today)[0];
+            $day = $reports->profit($today, $today)[0];
             $out += ['net' => $day['net'], 'profit' => $day['profit'], 'due_given' => $day['due_given'], 'due_received' => $day['due_received'], 'due_total' => (int) DueEntry::query()->sum('amount')];
+            $out['deliveries'] = Delivery::query()->whereIn('status', ['waiting', 'out'])->count();
+            $out['notices'] = Notice::query()->where('id', '>', Tenant::user()->notices_seen)->count();
             $hours = Sale::query()->where('status', 'active')->where('sold_at', '>=', $from)->get(['sold_at', 'total'])->groupBy(fn (Sale $s) => (int) $s->sold_at->copy()->setTimezone('Asia/Dhaka')->format('G'))->map->sum('total');
             $out['hours'] = array_map(fn (int $h) => (int) ($hours[$h] ?? 0), range(0, 23));
         }
 
         return $out;
-    }
-
-    public function report(Request $request)
-    {
-        $data = $request->validate(['from' => 'required|date_format:Y-m-d', 'to' => 'required|date_format:Y-m-d|after_or_equal:from']);
-        [$from, $to] = [Carbon::parse($data['from'], 'Asia/Dhaka'), Carbon::parse($data['to'], 'Asia/Dhaka')];
-        if ($from->diffInDays($to) > 92) {
-            throw new DomainError('range_too_long', 'একবারে সর্বোচ্চ ৩ মাস দেখা যায়।', 'At most three months at a time.');
-        }
-
-        return ['days' => $this->days($from, $to)];
-    }
-
-    /** @return list<array<string, mixed>> one row per day in Dhaka. Profit is sales less returns, real batch cost, losses and expenses. */
-    private function days(Carbon $from, Carbon $to): array
-    {
-        $range = [$from->copy()->startOfDay()->utc(), $to->copy()->endOfDay()->utc()];
-        $day = fn ($at) => $at->copy()->setTimezone('Asia/Dhaka')->toDateString();
-        $sales = Sale::query()->where('status', 'active')->whereBetween('sold_at', $range)->get(['sold_at', 'total'])->groupBy(fn ($s) => $day($s->sold_at));
-        $returns = SaleReturn::query()->whereBetween('created_at', $range)->get(['created_at', 'amount'])->groupBy(fn ($r) => $day($r->created_at));
-        $moves = StockMovement::query()->whereBetween('occurred_at', $range)->whereIn('type', [...StockLedger::SOLD, ...StockLedger::LOST])->get(['occurred_at', 'type', 'cost'])->groupBy(fn ($m) => $day($m->occurred_at));
-        $dues = DueEntry::query()->whereBetween('occurred_at', $range)->whereIn('type', ['sale', 'sale_void', 'receive'])->get(['occurred_at', 'type', 'amount'])->groupBy(fn ($d) => $day($d->occurred_at));
-        $spent = CashEntry::query()->whereBetween('occurred_at', $range)->whereIn('type', CashBook::SPENT)->get(['occurred_at', 'amount'])->groupBy(fn ($e) => $day($e->occurred_at));
-        // Goods sent back to a supplier are a loss only as far as the supplier did not make them good.
-        $claims = SupplierClaim::query()->whereBetween('settled_at', $range)->get(['settled_at', 'cost', 'settled_amount'])->groupBy(fn ($c) => $day($c->settled_at));
-        $rows = [];
-        for ($d = $from->copy()->startOfDay(); $d <= $to; $d->addDay()) {
-            $key = $d->toDateString();
-            $m = $moves[$key] ?? collect();
-            $sold = (int) ($sales[$key] ?? collect())->sum('total');
-            $back = (int) ($returns[$key] ?? collect())->sum('amount');
-            $cost = -(int) $m->whereIn('type', StockLedger::SOLD)->sum('cost');
-            $lost = -(int) $m->whereIn('type', StockLedger::LOST)->sum('cost') + (int) ($claims[$key] ?? collect())->sum(fn ($c) => $c->cost - $c->settled_amount);
-            $expense = -(int) ($spent[$key] ?? collect())->sum('amount');
-            $du = $dues[$key] ?? collect();
-            $rows[] = ['date' => $key, 'bills' => count($sales[$key] ?? []), 'sold' => $sold, 'returned' => $back, 'net' => $sold - $back, 'cost' => $cost, 'lost' => $lost, 'expense' => $expense, 'profit' => $sold - $back - $cost - $lost - $expense,
-                'due_given' => (int) $du->where('type', '!=', 'receive')->sum('amount'), 'due_received' => -(int) $du->where('type', 'receive')->sum('amount')];
-        }
-
-        return $rows;
     }
 }

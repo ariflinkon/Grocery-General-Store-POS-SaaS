@@ -1,0 +1,16 @@
+[
+  {"name": "10% off one product, not the other", "lines": [{"product_id": 1, "category": "তেল", "qty": 2, "price": 18900, "factor": 1, "amount": null, "at_list": true}, {"product_id": 2, "category": "চাল", "qty": 1500, "price": 6800, "factor": 1000, "amount": null, "at_list": true}],
+    "offers": [{"id": 1, "kind": "percent", "rule": {"bp": 1000, "product_ids": [1]}}], "expect": [[3780, 1], [0, null]]},
+  {"name": "5% on a category, also on a sale by amount", "lines": [{"product_id": 2, "category": "চাল", "qty": 1471, "price": 6800, "factor": 1000, "amount": 10000, "at_list": true}],
+    "offers": [{"id": 3, "kind": "percent", "rule": {"bp": 500, "category": "চাল"}}], "expect": [[500, 3]]},
+  {"name": "4 taka less per kg from 5 kg on", "lines": [{"product_id": 2, "category": "চাল", "qty": 5500, "price": 6800, "factor": 1000, "amount": null, "at_list": true}, {"product_id": 3, "category": "চাল", "qty": 1000, "price": 8000, "factor": 1000, "amount": null, "at_list": true}],
+    "offers": [{"id": 4, "kind": "less", "rule": {"off": 400, "per": 1000, "min_qty": 5000}}], "expect": [[2200, 4], [0, null]]},
+  {"name": "buy 2 get 1 free: 7 pieces hold two sets", "lines": [{"product_id": 5, "category": null, "qty": 7, "price": 5500, "factor": 1, "amount": null, "at_list": true}],
+    "offers": [{"id": 5, "kind": "free", "rule": {"product_id": 5, "qty": 2, "free_product_id": 5, "free_qty": 1}}], "expect": [[11000, 5]]},
+  {"name": "oil with a free soap", "lines": [{"product_id": 1, "category": null, "qty": 1, "price": 18900, "factor": 1, "amount": null, "at_list": true}, {"product_id": 5, "category": null, "qty": 2, "price": 5500, "factor": 1, "amount": null, "at_list": true}],
+    "offers": [{"id": 6, "kind": "free", "rule": {"product_id": 1, "qty": 1, "free_product_id": 5, "free_qty": 1}}], "expect": [[0, 6], [5500, 6]]},
+  {"name": "a combo beats percent, and shares its saving", "lines": [{"product_id": 1, "category": null, "qty": 1, "price": 18900, "factor": 1, "amount": null, "at_list": true}, {"product_id": 2, "category": null, "qty": 5000, "price": 6800, "factor": 1000, "amount": null, "at_list": true}, {"product_id": 7, "category": null, "qty": 1, "price": 10000, "factor": 1, "amount": null, "at_list": true}],
+    "offers": [{"id": 1, "kind": "percent", "rule": {"bp": 1000}}, {"id": 9, "kind": "bundle", "rule": {"items": [{"product_id": 1, "qty": 1}, {"product_id": 2, "qty": 5000}], "price": 50000}}], "expect": [[1036, 9], [1864, 9], [1000, 1]]},
+  {"name": "a price typed by hand gets no offer", "lines": [{"product_id": 1, "category": null, "qty": 1, "price": 17000, "factor": 1, "amount": null, "at_list": false}],
+    "offers": [{"id": 1, "kind": "percent", "rule": {"bp": 1000}}], "expect": [[0, null]]}
+]

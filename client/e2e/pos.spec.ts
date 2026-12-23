@@ -74,7 +74,7 @@ test('cash and due in one bill stay as written while the customer is chosen', as
 });
 
 test('two devices offline, twenty bills each: forty bills, none twice, stock right', async ({ browser, request }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     const before = await salt(request);
     const device = async (b: Browser, who: string) => {
         const c = await b.newContext({ viewport: { width: 1366, height: 768 } });

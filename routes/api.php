@@ -4,12 +4,16 @@ use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\PublicApi\SiteController;
 use App\Http\Controllers\Shop\AuthController;
 use App\Http\Controllers\Shop\DueController;
+use App\Http\Controllers\Shop\GrowthController;
 use App\Http\Controllers\Shop\MoneyController;
+use App\Http\Controllers\Shop\NoticeController;
 use App\Http\Controllers\Shop\ProductController;
+use App\Http\Controllers\Shop\ReportController;
 use App\Http\Controllers\Shop\SaleController;
 use App\Http\Controllers\Shop\SettingsController;
 use App\Http\Controllers\Shop\StockController;
 use App\Http\Controllers\Shop\SupplyController;
+use App\Http\Controllers\Shop\TeamController;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\EnterShop;
 use Illuminate\Support\Facades\Route;
@@ -90,6 +94,7 @@ Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
     Route::get('stock/documents', [StockController::class, 'documents'])->middleware('allow:stock');
     Route::middleware('allow:stock,write')->group(function () {
         Route::post('stock/repack', [StockController::class, 'repack']);
+        Route::post('stock/transfer', [StockController::class, 'transfer']);
         Route::post('stock/audit', [StockController::class, 'audit']);
         Route::post('stock/{type}', [StockController::class, 'loss'])->whereIn('type', ['damage', 'shrink']);
     });
@@ -112,7 +117,38 @@ Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
         Route::delete('orders/{id}', [SupplyController::class, 'cancelOrder'])->whereNumber('id');
     });
 
-    Route::get('reports/days', [MoneyController::class, 'report'])->middleware('allow:reports');
+    Route::prefix('reports')->middleware('allow:reports')->group(function () {
+        foreach (['days', 'months', 'products', 'sellers', 'vat'] as $kind) {
+            Route::get($kind, [ReportController::class, $kind]);
+        }
+    });
+
+    Route::get('offers', [GrowthController::class, 'offers'])->middleware('allow:approve');
+    Route::middleware('allow:approve,write,offers')->group(function () {
+        Route::post('offers', [GrowthController::class, 'saveOffer']);
+        Route::post('offers/{id}/end', [GrowthController::class, 'endOffer'])->whereNumber('id');
+    });
+    Route::get('customers/{id}/points', [GrowthController::class, 'points'])->whereNumber('id')->middleware('allow:customers');
+    Route::post('customers/{id}/member', [GrowthController::class, 'member'])->whereNumber('id')->middleware('allow:customers,write,loyalty');
+    Route::post('customers/{id}/points', [GrowthController::class, 'adjustPoints'])->whereNumber('id')->middleware('allow:approve,write,loyalty');
+    Route::get('deliveries', [GrowthController::class, 'deliveries'])->middleware('allow:sell');
+    Route::post('deliveries/{id}', [GrowthController::class, 'moveDelivery'])->whereNumber('id')->middleware('allow:sell,write');
+
+    Route::match(['get', 'post'], 'team/clock', [TeamController::class, 'clock']);
+    Route::get('team', [TeamController::class, 'index'])->middleware('allow:approve');
+    Route::post('team/days', [TeamController::class, 'mark'])->middleware('allow:approve,write,staff_pay');
+    Route::get('team/{id}', [TeamController::class, 'worker'])->whereNumber('id')->middleware('allow:staff');
+    Route::middleware('allow:staff,write,staff_pay')->group(function () {
+        Route::post('team', [TeamController::class, 'save']);
+        Route::post('team/{id}/pay', [TeamController::class, 'pay'])->whereNumber('id');
+    });
+
+    Route::middleware('allow:settings')->group(function () {
+        Route::get('notices', [NoticeController::class, 'index']);
+        Route::post('notices/seen', [NoticeController::class, 'seen']);
+        Route::post('notices/push', [NoticeController::class, 'push']);
+        Route::get('audit', [NoticeController::class, 'audit']);
+    });
 
     Route::middleware('allow:settings')->group(function () {
         Route::put('settings', [SettingsController::class, 'save']);
@@ -123,6 +159,7 @@ Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
         Route::get('staff', [SettingsController::class, 'staff']);
         Route::post('staff', [SettingsController::class, 'saveStaff'])->middleware('allow:staff,write');
         Route::put('staff/{id}', [SettingsController::class, 'saveStaff'])->whereNumber('id')->middleware('allow:staff,write');
+        Route::post('branches', [SettingsController::class, 'saveBranch'])->middleware('allow:settings,write');
         Route::put('devices/{id}', [SettingsController::class, 'device'])->whereNumber('id');
     });
 });

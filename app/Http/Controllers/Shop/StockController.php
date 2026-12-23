@@ -46,6 +46,13 @@ class StockController extends Controller
         return $this->doc($stock->audit($request->validate(['uuid' => 'required|uuid', 'note' => 'nullable|string|max:190', 'items' => 'required|array|list|min:1|max:500', 'items.*.product_id' => 'required|integer|distinct', 'items.*.counted' => 'required|integer|min:0'])));
     }
 
+    public function transfer(Request $request, StockIn $stock)
+    {
+        $this->needs('branches');
+
+        return $this->doc($stock->transfer($request->validate(['uuid' => 'required|uuid', 'to_branch_id' => 'required|integer', 'note' => 'nullable|string|max:190', 'items' => 'required|array|list|min:1|max:300', 'items.*.product_id' => 'required|integer|distinct', 'items.*.qty' => 'required|integer|min:1'])));
+    }
+
     public function documents()
     {
         return ['documents' => StockDocument::query()->with('user')->latest('id')->limit(100)->get()->map(fn (StockDocument $d) => ['id' => $d->id, 'type' => $d->type, 'reason' => $d->reason, 'meta' => $d->meta, 'by' => $d->user->name, 'at' => $d->created_at->toIso8601String()])];

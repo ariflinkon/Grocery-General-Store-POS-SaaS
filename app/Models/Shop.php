@@ -18,6 +18,15 @@ class Shop extends Model
         'scale_prefix' => '21',       // first two digits of a label scale's barcode
         'scale_value' => 'weight',    // what the label holds: weight (gram) or price (taka)
         'expiry_days' => 30,
+        'vat' => false,               // prices in the shop always include it
+        'vat_bp' => 500,              // 5%; the owner sets what applies
+        'vat_bin' => null,
+        'points' => false,
+        'point_per' => 10000,         // paisa of a bill for one point
+        'point_value' => 100,         // paisa one point is worth
+        'alert_discount_bp' => 1000,  // the owner hears of a bill with a larger discount
+        'mute' => [],                 // kinds of notices the owner does not want
+        'summary_hour' => 22,
     ];
 
     public function plan()

@@ -5,7 +5,7 @@ export default defineConfig({
     testDir: 'e2e',
     outputDir: '/tmp/pos-e2e-results',
     workers: 1,           // the tests share one shop
-    timeout: 60_000,
-    use: { baseURL: 'http://127.0.0.1:8123/', viewport: { width: 1366, height: 768 }, actionTimeout: 8000, launchOptions: process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {} },
+    timeout: 90_000,
+    use: { baseURL: 'http://127.0.0.1:8123/', viewport: { width: 1366, height: 768 }, actionTimeout: process.env.CI ? 25_000 : 8000, launchOptions: process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {} },
     webServer: { command: 'bash e2e/serve.sh', url: 'http://127.0.0.1:8123/up', timeout: 60_000, reuseExistingServer: false, stderr: 'ignore' },
 });

@@ -16,6 +16,9 @@ class CashBook
     /** Types that lower the profit. */
     public const SPENT = ['expense', 'mfs_charge'];
 
+    /** Types that raise it beside the bills. */
+    public const EARNED = ['delivery_charge'];
+
     /** Entries a person makes by hand: type => sign. */
     public const MANUAL = ['expense' => -1, 'owner_out' => -1, 'owner_in' => 1];
 
