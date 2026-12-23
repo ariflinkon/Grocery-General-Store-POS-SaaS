@@ -53,6 +53,24 @@ test('rice for 100 taka is 1.471 kg and the bill is exactly 100 taka', async ({ 
     await expect(page.getByRole('button', { name: 'WhatsApp-এ শেয়ার' })).toBeVisible();
 });
 
+test('cash and due in one bill stay as written while the customer is chosen', async ({ page, request }) => {
+    await signIn(page, 'cashier');
+    await open(page, 'pos');
+    await page.locator('.good', { hasText: 'লবণ ১ কেজি' }).click();
+    await page.keyboard.press('F9');
+    await page.getByLabel('নগদ টাকা', { exact: true }).fill('30');
+    await page.getByRole('button', { name: 'বাকি', exact: true }).click();
+    await page.getByRole('button', { name: /কার বাকি/ }).click();
+    await page.getByRole('row', { name: /কামরুল/ }).click();
+    await expect(page.getByLabel('নগদ টাকা', { exact: true })).toHaveValue('30');
+    await expect(page.getByLabel('বাকি', { exact: true })).toHaveValue('১২');
+    await page.getByRole('button', { name: 'টাকা পেলাম' }).click();
+    await expect(page.locator('.bar .state').first()).toContainText('সব জমা আছে');
+    const sales = (await (await request.get('api/v1/sales', { headers: { Authorization: `Bearer ${await token(request)}` } })).json()).sales;
+    expect(sales[0].payments.map((p: { method: string; amount: number }) => [p.method, p.amount])).toEqual([['cash', 3000], ['due', 1200]]);
+    expect(sales[0].customer.name).toBe('কামরুল');
+});
+
 test('two devices offline, twenty bills each: forty bills, none twice, stock right', async ({ browser, request }) => {
     test.setTimeout(150_000);
     const before = await salt(request);

@@ -49,7 +49,7 @@ function Hours({ of }: { of: number[] }) {
     const first = Math.min(8, of.findIndex(Boolean));
     const last = Math.max(20, of.findLastIndex(Boolean));
     const span = of.slice(first, last + 1);
-    const hour = (h: number) => clock(`2026-01-01T${String(h).padStart(2, '0')}:00:00+06:00`).replace(/[:.]?(00|০০)/, '');
+    const hour = (h: number) => clock(`2026-01-01T${String(h).padStart(2, '0')}:00:00+06:00`).replace(/:(00|০০)/, '');
     return <div role="img" aria-label={t('ঘণ্টা অনুযায়ী বিক্রি', 'Sales by the hour')}>
         <div className="hours">{span.map((v, i) => <i key={i} style={{ height: `${v ? Math.max(3, (v / top) * 100) : 0}%` }} title={`${hour(first + i)}: ${taka(v)}`} />)}</div>
         <div className="hours-x"><span>{hour(first)}</span><span>{hour(Math.round((first + last) / 2))}</span><span>{hour(last)}</span></div>

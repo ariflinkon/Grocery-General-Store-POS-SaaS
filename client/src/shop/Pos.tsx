@@ -1,3 +1,4 @@
+import { kindName } from '../lib/kinds';
 import { Barcode, CaretLeft, ClockCounterClockwise, MagnifyingGlass, Minus, Pause, Plus, ShoppingCartSimple, User, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { amountOf, clock, digits, latin, qtyOf, taka } from '../domain/format';
@@ -104,7 +105,7 @@ export function Pos() {
                 </div>
                 <Btn onClick={() => setOpen({ what: 'camera' })} aria-label={t('ক্যামেরায় স্ক্যান', 'Scan with the camera')} style={{ minHeight: 50 }}><Barcode size={26} /></Btn>
             </div>
-            <div className="cats">{!q && <><button type="button" aria-pressed={!cat} onClick={() => setCat(null)}>{t('সব', 'All')}</button>{categories.map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}</>}</div>
+            <div className="cats">{!q && <><button type="button" aria-pressed={!cat} onClick={() => setCat(null)}>{t('সব', 'All')}</button>{categories.map((c) => <button type="button" key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>{kindName(c)}</button>)}</>}</div>
             <div className="shelf">
                 {shown.map((p, i) => <Good key={p.id} p={p} on={!!q && i === at} stock={p.stock - (pending.stock.get(p.id) ?? 0)} wholesale={cart.tier === 'wholesale'} pick={pick} />)}
                 {!shown.length && (products.length ? <Empty icon={<MagnifyingGlass size={40} />} title={t('কিছু পাওয়া যায়নি', 'Nothing found')}><p>{t('বানান বদলে বা ইংরেজিতে লিখে দেখুন।', 'Try another spelling, or English.')}</p></Empty>
@@ -152,13 +153,13 @@ export function Pos() {
 
         {open?.what === 'howmuch' && <HowMuch product={open.product} start={open.unit} tier={cart.tier} onClose={back} onDone={(unit, qty, amount) => { addToCart({ product: open.product, unit, qty, amount: amount ?? undefined }); setQ(''); back(); }} />}
         {line && <EditLine line={line} onClose={back} onSave={(c) => editLine(line.key, c)} onRemove={() => setCart({ ...cart, lines: cart.lines.filter((l) => l !== line) })} />}
-        {(open?.what === 'customer' || open?.what === 'customer-then-pay') && <ChooseCustomer onClose={back} onDone={(customer) => {
+        {(open?.what === 'pay' || open?.what === 'customer-then-pay') && <Pay onClose={back} onCustomer={() => setOpen({ what: 'customer-then-pay' })} onDone={(receipt, change) => { setMemo(false); setOpen({ what: 'done', receipt, change }); }} />}
+        {(open?.what === 'customer' || open?.what === 'customer-then-pay') && <ChooseCustomer onClose={() => (open.what === 'customer-then-pay' ? setOpen({ what: 'pay' }) : back())} onDone={(customer) => {
             setCart({ ...cart, customer });
             const known = get().customers.find((c) => c.uuid === customer?.uuid);
             if (known && known.tier !== cart.tier && shop.plan?.features.wholesale) setTier(known.tier);
             if (open.what === 'customer-then-pay') setOpen({ what: 'pay' }); else back();
         }} />}
-        {open?.what === 'pay' && <Pay onClose={back} onCustomer={() => setOpen({ what: 'customer-then-pay' })} onDone={(receipt, change) => { setMemo(false); setOpen({ what: 'done', receipt, change }); }} />}
         {open?.what === 'done' && <ReceiptBox fresh receipt={open.receipt} change={open.change} onClose={back} />}
         {open?.what === 'discount' && <Discount onClose={back} />}
         {open?.what === 'camera' && <Camera onClose={back} onCode={code} />}

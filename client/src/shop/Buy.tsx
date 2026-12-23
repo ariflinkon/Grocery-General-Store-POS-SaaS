@@ -81,7 +81,7 @@ function Item({ start, onDone, onClose }: { start: Line | null; onDone: (l: Line
             <PickProduct autoFocus label={t('কোন মাল', 'Item')} value={product} onValue={choose} />
             {product && unit && <>
                 {product.units.length > 1 && <Pick value={unit.id} onValue={(id) => setUnit(product.units.find((u) => u.id === id)!)} options={product.units.map((u) => [u.id, t(u.name_bn, u.name_en)])} />}
-                <div className="grid2"><Field label={`${t('কত', 'How many')} (${t(unit.name_bn, unit.name_en)})`}><NumberBox key={unit.id} autoFocus places={places} value={scale(n)} onValue={(v) => setN(back(v))} /></Field>
+                <div className="grid2"><Field label={`${t('কত', 'How many')} ${t(unit.name_bn, unit.name_en)}`}><NumberBox key={unit.id} autoFocus places={places} value={scale(n)} onValue={(v) => setN(back(v))} /></Field>
                     <Field label={t('ফ্রি পেয়েছেন', 'Free with it')}><NumberBox key={`f${unit.id}`} places={places} value={scale(free)} onValue={(v) => setFree(back(v))} /></Field></div>
                 <Field label={t('মোট কত টাকা', 'Total cost')}><Money className="huge" value={cost} onValue={setCost} /></Field>
                 {line && line.qty > 0 && <p className="note">{t('প্রতি', 'Each')} {baseName(product.base, true)} {t('পড়েছে', 'cost')} <b>{taka(each(line))}</b>{main?.retail && main.factor === (product.base === 'pc' ? 1 : 1000) ? <> · {t('বেচেন', 'sold at')} {taka(retail ?? main.retail)}{(retail ?? main.retail) < each(line) && <b className="red"> · {t('কেনার চেয়ে কমে বেচছেন', 'below cost')}</b>}</> : null}</p>}

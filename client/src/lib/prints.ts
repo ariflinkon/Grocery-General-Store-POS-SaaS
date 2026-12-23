@@ -1,3 +1,4 @@
+import { kindName } from './kinds';
 import JsBarcode from 'jsbarcode';
 import { dateOf, digits, qtyOf, taka, todayYmd, when } from '../domain/format';
 import { getLang, t } from './i18n';
@@ -35,7 +36,7 @@ export function printLabels(shop: string, p: Product, u: Unit, count: number, sh
 export function printPriceList(shop: ShopInfo, products: Product[]) {
     const main = (p: Product) => p.units.find((u) => u.is_default) ?? p.units[0];
     const cats = [...new Set(products.map((p) => p.category ?? t('অন্যান্য', 'Other')))].sort((a, b) => a.localeCompare(b, 'bn'));
-    const body = cats.map((c) => `<tbody><tr class="c"><td colspan="3">${esc(c)}</td></tr>${products.filter((p) => (p.category ?? t('অন্যান্য', 'Other')) === c).sort((a, b) => a.name_bn.localeCompare(b.name_bn, 'bn')).map((p) => `<tr><td>${esc(t(p.name_bn, p.name_en ?? p.name_bn))}</td><td>${esc(t(main(p).name_bn, main(p).name_en))}</td><td class="n">${esc(taka(main(p).retail!))}</td></tr>`).join('')}</tbody>`).join('');
+    const body = cats.map((c) => `<tbody><tr class="c"><td colspan="3">${esc(kindName(c))}</td></tr>${products.filter((p) => (p.category ?? t('অন্যান্য', 'Other')) === c).sort((a, b) => a.name_bn.localeCompare(b.name_bn, 'bn')).map((p) => `<tr><td>${esc(t(p.name_bn, p.name_en ?? p.name_bn))}</td><td>${esc(t(main(p).name_bn, main(p).name_en))}</td><td class="n">${esc(taka(main(p).retail!))}</td></tr>`).join('')}</tbody>`).join('');
     return printPage(`<h1>${esc(shop.name)}</h1><p>${esc(t('আজকের মূল্যতালিকা', 'Price list'))} · ${esc(dateOf(todayYmd()))}</p><table>${body}</table>`,
         '@page{size:A4;margin:14mm}body{color:#000;background:#fff}h1{font-size:26pt;text-align:center;margin:0}p{text-align:center;font-size:14pt;margin:0 0 6mm}table{width:100%;border-collapse:collapse;font-size:15pt}td{padding:1.4mm 2mm;border-bottom:.3mm solid #999}.c td{font-weight:700;border-bottom:.6mm solid #000;padding-top:4mm}.n{text-align:right;font-weight:700;white-space:nowrap}tr{break-inside:avoid}');
 }

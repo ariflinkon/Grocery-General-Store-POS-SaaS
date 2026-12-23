@@ -1,58 +1,54 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# মুদি ও জেনারেল স্টোর POS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+বাংলাদেশের মুদি দোকান, জেনারেল স্টোর ও মিনি সুপারশপের জন্য POS। ওয়েবে চলে, ইন্টারনেট ছাড়াও বিক্রি হয়।
+সেটআপ ও সার্ভারে তোলার নিয়ম: [docs/setup-bn.md](docs/setup-bn.md)।
 
-## About Laravel
+## কোথায় কী
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| জায়গা | কাজ |
+|---|---|
+| `app/Domain` | হিসাবের নিয়ম: বিক্রি, স্টক, বাকি, ক্যাশ, ফেরত |
+| `app/Http`, `routes/api.php` | `/api/v1`, সব permission এখানে যাচাই হয় |
+| `client/src/domain` | একই হিসাব ব্রাউজারে, যাতে নেট ছাড়া চলে |
+| `client/src/shop`, `client/src/admin` | দোকানের স্ক্রিন, সুপার অ্যাডমিন |
+| `resources/shared` | রঙের token, হিসাবের সাধারণ উদাহরণ (PHP ও TypeScript দুটোই এতে পরীক্ষা হয়), রেডি পণ্যের তালিকা |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## নিজের কম্পিউটারে চালানো
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install && cp .env.example .env && php artisan key:generate   # .env-এ ডাটাবেস দিন
+php artisan migrate --seed
+php artisan pos:admin you@example.com        # সুপার অ্যাডমিন
+php artisan pos:demo --password=...          # ডেমো দোকান: owner@, manager@, cashier@demo.example
+cd client && npm ci && npm run build && cd .. && php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+দোকান `/app/index.html`, সুপার অ্যাডমিন `/app/admin.html`।
 
-## Contributing
+## টেস্ট
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan test                                # সার্ভার
+cd client && npm test && npx playwright test    # হিসাব ও ব্রাউজার
+php artisan ledger:verify                       # রাখা স্টক ও লেজার মেলে কিনা
+```
 
-## Code of Conduct
+## সিদ্ধান্ত
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **Stack:** GeckoX-এর মতো Laravel, MySQL ও শেয়ার্ড হোস্টিং। দোকানের স্ক্রিন static (React), কারণ তাকে অফলাইনে ও মোবাইল অ্যাপের ভেতরে চলতে হয়।
+- **GeckoX সংযোগ:** GeckoX-এর `docs/online-tools.md`-এর নিয়মে login ও subscription আসে। Secret না থাকলে সংযোগ বন্ধ, নিজস্ব login চলে। রং, লোগো বা ডিজাইন নেওয়া হয়নি।
+- **টাকা ও ওজন:** পয়সা ও গ্রামে integer। "১০০ টাকার চাল" লিখলে ওজন কাছের গ্রামে যায়, বিল ঠিক ১০০ টাকাই থাকে।
+- **ক্রয়মূল্য:** ব্যাচে বাকি থাকা মোট দাম থেকে ভাগ হয়, তাই পয়সা হারায় না। আগে যার মেয়াদ শেষ, সেটি আগে বিক্রি।
+- **স্টকের চেয়ে বেশি বিক্রি:** অফলাইনে হতে পারে, তাই বিল আটকায় না। ঘাটতি আলাদা থাকে, পরের মাল উঠলে আসল দামে মেলে।
+- **বিল মোছা যায় না:** বাতিল বা ফেরত নতুন লেখা হিসেবে যোগ হয়।
+- **মেমো নম্বর:** প্রতি ডিভাইসের নিজের অক্ষর আছে (A-000001)। একই UUID দুবার এলে একটিই বিল।
+- **প্যাকেজের মেয়াদ শেষ:** সব দেখা যায়, নতুন লেখা যায় না। মেয়াদের আগের অফলাইন বিল আরও ৭ দিন নেওয়া হয়।
+- **ছাড়ের সীমা:** সার্ভার যাচাই করে। বেশি হলে ম্যানেজারের অনুমতি লাগে।
+- **দাম বদলের পর অফলাইন বিল:** গত ৩০ দিনে চালু থাকা দাম মানা হয়।
+- **ক্যাশ বন্ধ:** গোনা টাকা লেখার আগে "কত থাকার কথা" দেখায় না।
+- **নাম:** টাকার নোট "নগদ টাকা", মোবাইল ব্যাংকিং "নগদ অ্যাপ"।
+- **নিজের বারকোড:** EAN-13, শুরু ২৯ দিয়ে (স্কেল ২৯ ব্যবহার করলে ২৮)।
+- **প্যাকেজের দাম:** শুরুতে খালি। অ্যাডমিন না দেওয়া পর্যন্ত মূল্য পেজে দেখায় না।
+- **অটো মেসেজ:** provider-এর টেস্ট সফল না হলে সুইচ অন হয় না; বন্ধ থাকলে কাস্টমারের API উত্তরে এর উল্লেখও থাকে না।
+- **GeckoX-এর নিজের WhatsApp ও SIM:** `InternalMessenger` শুধু OTP, সাবস্ক্রিপশন ও সাপোর্টের মেসেজ নেয়, দোকানের মেসেজ প্রত্যাখ্যান করে।
+- **আইকন ও ফন্ট:** Phosphor (MIT) ও Anek Bangla (OFL), দুটোই নিজের সার্ভার থেকে।

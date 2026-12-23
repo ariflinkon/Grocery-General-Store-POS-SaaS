@@ -56,8 +56,14 @@ export function qtyOf(l: { qty: number; base: Base; factor: number; unit_bn: str
 }
 
 const zone = 'Asia/Dhaka';
-export const when = (iso: string, lang: Lang = getLang()) => new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: zone, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
-export const clock = (iso: string) => new Intl.DateTimeFormat(getLang() === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: zone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
+/** The part of the day as it is said here: ভোর, সকাল, দুপুর, বিকাল, সন্ধ্যা, রাত. */
+const PARTS: [number, string][] = [[4, 'রাত'], [6, 'ভোর'], [12, 'সকাল'], [15, 'দুপুর'], [18, 'বিকাল'], [20, 'সন্ধ্যা'], [24, 'রাত']];
+export function clock(iso: string, lang: Lang = getLang()): string {
+    const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)).split(':').map(Number);
+    const time = `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+    return lang === 'bn' ? `${PARTS.find(([to]) => h < to)![1]} ${digits(time, 'bn')}` : `${time} ${h < 12 ? 'AM' : 'PM'}`;
+}
+export const when = (iso: string, lang: Lang = getLang()) => `${new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: zone, day: 'numeric', month: 'short' }).format(new Date(iso))}, ${clock(iso, lang)}`;
 /** A date (2026-12-24) as it is, or the day in Dhaka of a moment. */
 export const dateOf = (at: string, lang: Lang = getLang()) => new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: at.length > 10 ? zone : 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at.length > 10 ? at : at + 'T00:00:00Z'));
 export const todayYmd = (add = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(Date.now() + add * 864e5);

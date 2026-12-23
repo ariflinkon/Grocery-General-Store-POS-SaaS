@@ -1,0 +1,16 @@
+# Used only when the whole project lies inside public_html (shared hosting).
+# Every request is answered from public/, and nothing else of the project can be opened from the web.
+<IfModule mod_rewrite.c>
+    Options -Indexes
+    RewriteEngine On
+
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<FilesMatch "^\.|\.(env|sqlite|log|md|lock|yml|yaml|sh)$">
+    Require all denied
+</FilesMatch>

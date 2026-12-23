@@ -1,3 +1,4 @@
+import { kindName } from '../lib/kinds';
 import { Barcode as Bars, ListChecks, Package, PencilSimple, Plus, Printer, Tag, Trash } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { amountOf, baseName, type Base, dateOf, digits, taka, todayYmd } from '../domain/format';
@@ -35,12 +36,12 @@ function List() {
             <Btn onClick={() => go('goods/prices')}><Tag size={20} />{edit ? t('আজকের দাম', 'Prices today') : t('মূল্যতালিকা', 'Price list')}</Btn>
             {edit && <><Btn onClick={() => go('goods/ready')}><ListChecks size={20} />{t('রেডি তালিকা', 'Ready list')}</Btn><Btn look="main" onClick={() => go('goods/new')}><Plus size={20} />{t('নতুন মাল', 'New item')}</Btn></>}</div>
         {products.length > 0 && <div className="row wrap"><div className="grow" style={{ minWidth: 220 }}><Text type="search" value={q} onValue={setQ} placeholder={t('নাম বা শর্টকোড', 'Name or short code')} /></div>
-            <select className="input" style={{ width: 'auto', maxWidth: 200 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t('ধরন', 'Category')}><option value="">{t('সব ধরন', 'All kinds')}</option>{categories.map((c) => <option key={c}>{c}</option>)}</select>
+            <select className="input" style={{ width: 'auto', maxWidth: 200 }} value={cat} onChange={(e) => setCat(e.target.value)} aria-label={t('ধরন', 'Category')}><option value="">{t('সব ধরন', 'All kinds')}</option>{categories.map((c) => <option key={c} value={c}>{kindName(c)}</option>)}</select>
             {edit && hidden > 0 && <Check on={off} onValue={setOff}>{t(`বন্ধ রাখা ${digits(hidden)}টি`, `${hidden} switched off`)}</Check>}</div>}
         {edit && unpriced > 0 && !off && <p className="note">{t(`${digits(unpriced)}টি মালের দাম বসানো হয়নি। `, `${unpriced} items have no price. `)}<a href="#/goods/prices">{t('দাম বসান', 'Set prices')}</a></p>}
         {rows.length ? <div className="panel scroll"><table className="list"><thead><tr><th>{t('মাল', 'Item')}</th><th className="no-phone">{t('ধরন', 'Kind')}</th><th className="num">{t('স্টক', 'Stock')}</th><th className="num">{t('দাম', 'Price')}</th></tr></thead>
             <tbody>{rows.slice(0, 300).map((p) => { const u = p.units.find((x) => x.is_default) ?? p.units[0]; const left = p.stock - (stock.get(p.id) ?? 0); return <tr key={p.id} className={edit ? 'tap' : ''} onClick={() => edit && go(`goods/${p.id}`)}>
-                <td>{edit ? <a href={`#/goods/${p.id}`} style={{ color: 'inherit', textDecoration: 'none' }}><b>{nameOf(p)}</b></a> : <b>{nameOf(p)}</b>} {p.shortcode && <span className="soft small">{p.shortcode}</span>}</td><td className="soft no-phone">{p.category}</td>
+                <td>{edit ? <a href={`#/goods/${p.id}`} style={{ color: 'inherit', textDecoration: 'none' }}><b>{nameOf(p)}</b></a> : <b>{nameOf(p)}</b>} {p.shortcode && <span className="soft small">{p.shortcode}</span>}</td><td className="soft no-phone">{kindName(p.category)}</td>
                 <td className={`num ${left <= 0 || left <= p.low_stock ? 'red' : ''}`}>{amountOf(left, p.base)}</td><td className="num"><span className="money">{u?.retail ? taka(u.retail) : <span className="soft">—</span>}</span> <span className="soft small">/{u && t(u.name_bn, u.name_en)}</span></td></tr>; })}</tbody></table>
             {rows.length > 300 && <p className="soft small" style={{ padding: 12 }}>{t('আরও আছে, নাম লিখে খুঁজুন।', 'There are more. Search by name.')}</p>}</div>
             : <Empty icon={<Package size={42} />} title={products.length ? t('এমন কিছু নেই', 'Nothing like this') : t('দোকানে এখনো কোনো মাল তোলা হয়নি', 'No goods yet')}>{!products.length && edit && <><p>{t('চাল, ডাল, তেল, সাবানের মতো সাধারণ মাল তালিকা থেকে বেছে নিলে লিখতে হবে না।', 'Pick common goods from the ready list instead of typing them.')}</p><Btn look="go" big onClick={() => go('goods/ready')}>{t('রেডি তালিকা থেকে নিন', 'Choose from the ready list')}</Btn></>}</Empty>}

@@ -54,7 +54,14 @@ class Show
     {
         $at = $at->copy()->setTimezone('Asia/Dhaka');
 
-        return $this->bangla ? $this->digits($at->format('j ')).self::MONTHS[$at->month - 1].$this->digits($at->format(' Y, g:i')).($at->hour < 12 ? ' AM' : ' PM') : $at->format('j M Y, g:i A');
+        if (! $this->bangla) {
+            return $at->format('j M Y, g:i A');
+        }
+        $part = match (true) {
+            $at->hour < 4, $at->hour >= 20 => 'রাত', $at->hour < 6 => 'ভোর', $at->hour < 12 => 'সকাল', $at->hour < 15 => 'দুপুর', $at->hour < 18 => 'বিকাল', default => 'সন্ধ্যা',
+        };
+
+        return $this->digits($at->format('j ')).self::MONTHS[$at->month - 1].$this->digits($at->format(' Y, ')).$part.' '.$this->digits($at->format('g:i'));
     }
 
     public function phone(?string $phone): string
