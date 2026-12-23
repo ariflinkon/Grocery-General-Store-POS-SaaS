@@ -2,13 +2,13 @@ import type { Base } from '../domain/format';
 
 export interface Unit { id: number; name_bn: string; name_en: string; factor: number; retail: number | null; wholesale: number | null; mrp: number | null; gov_price: number | null; is_default: boolean; barcodes: string[] }
 export interface Product { id: number; name_bn: string; name_en: string | null; shortcode: string | null; plu: number | null; base: Base; category: string | null; low_stock: number; track_expiry: boolean; on_price_list: boolean; active: boolean; stock: number; units: Unit[] }
-export interface Customer { id: number; uuid: string; name: string; phone: string | null; address: string | null; tier: Tier; credit_limit: number | null; due_date: string | null; due: number }
+export interface Customer { id: number; uuid: string; name: string; phone: string | null; address: string | null; tier: Tier; credit_limit: number | null; due_date: string | null; reminded_at: string | null; due: number }
 export type Tier = 'retail' | 'wholesale';
 export type Method = 'cash' | 'bkash' | 'nagad' | 'rocket' | 'card' | 'due' | 'exchange';
 export interface Payment { method: Method; amount: number; tendered?: number | null; ref?: string | null }
 
 export interface ShopInfo {
-    id: number; name: string; phone: string | null; address: string | null; logo: string | null; bangla_qr: string | null; status: string; access_until: string | null; writable: boolean;
+    id: number; name: string; phone: string | null; address: string | null; logo: string | null; bangla_qr: string | null; status: string; access_until: string | null; writable: boolean; locked_until: string | null;
     settings: { round_to: number; receipt_width: number; receipt_lang: 'bn' | 'en'; receipt_footer: string | null; scale_prefix: string; scale_value: 'weight' | 'price'; expiry_days: number };
     plan: { code: string; name_bn: string; name_en: string; limits: Record<string, number | null>; features: Record<string, boolean> } | null;
 }
@@ -29,3 +29,7 @@ export interface LocalSale {
 export interface CartLine { key: string; product_id: number; unit_id: number; name_bn: string; name_en: string | null; unit_bn: string; unit_en: string; base: Base; factor: number; qty: number; price: number; list: number | null; amount: number | null; discount: number }
 export interface Cart { lines: CartLine[]; discount: number; tier: Tier; customer: { uuid: string; name: string; phone: string | null } | null; exchange: { uuid: string; amount: number } | null }
 export interface HeldBill { id: string; at: number; cart: Cart; total: number }
+export interface StatementEntry { type: string; at: string; amount: number; note: string | null; memo_no: string | null; total: number | null; items: Omit<ReceiptItem, 'discount'>[] }
+export interface Statement { month: string; opening: number; taken: number; paid: number; closing: number; entries: StatementEntry[] }
+export interface ListItem { product_id: number; unit_id: number; qty: number }
+export interface StandingList { id: number; name: string; items: ListItem[] }

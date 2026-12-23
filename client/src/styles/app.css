@@ -322,3 +322,66 @@ textarea.input { min-height: 76px; resize: vertical; }
 .datebox:focus-within { outline: 2px solid var(--primary); outline-offset: -1px; }
 .datebox input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .datebox svg { margin-left: auto; color: var(--ink-soft); flex: none; }
+
+/* due book: reminders, ages, halkhata, the old book */
+.dun { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 10px var(--s4); border-bottom: 1px solid var(--line); }
+.dun:last-child { border-bottom: 0; }
+.dun > a { color: inherit; text-decoration: none; display: grid; }
+.dun .amount { font-size: 20px; font-weight: 700; }
+.dun .acts { display: flex; gap: var(--s2); }
+.ages { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line-strong); border-radius: var(--r-panel); overflow: hidden; background: var(--surface); }
+.ages button { display: grid; gap: 2px; padding: 9px 12px; border: 0; border-right: 1px solid var(--line-strong); background: none; text-align: right; }
+.ages button:last-child { border-right: 0; }
+.ages button[aria-pressed=true] { background: var(--primary-soft); box-shadow: inset 0 -3px 0 var(--primary); }
+.ages span { font-size: 14px; color: var(--ink-soft); }
+.ages b { font-size: 20px; }
+progress { appearance: none; width: 100%; height: 10px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--surface); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--surface); }
+progress::-webkit-progress-value { background: var(--primary); }
+progress::-moz-progress-bar { background: var(--primary); }
+.khata .month { grid-template-columns: 74px minmax(0, 1fr) 120px; }
+.khata .rule > .paid { color: var(--primary); }
+.oldbook .r { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .8fr) 42px; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--line); align-items: center; }
+.oldbook .h { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.oldbook small { grid-column: 1 / -1; }
+@media (max-width: 820px) {
+    .dun { grid-template-columns: minmax(0, 1fr) auto; padding-inline: var(--s3); }
+    .dun .acts { grid-column: 1 / -1; margin-top: 4px; }
+    .dun .acts .btn { flex: 1; }
+    .ages button { padding: 8px; }
+    .ages b { font-size: 16px; }
+    .khata .month { grid-template-columns: 66px minmax(0, 1fr) 88px; }
+    .oldbook .r { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .9fr) 30px; padding-inline: 5px; gap: 4px; }
+    .oldbook .icon { width: 30px; }
+}
+.chips button[aria-pressed=true] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+
+/* suppliers */
+.week { display: grid; grid-template-columns: repeat(7, 1fr); }
+.week > div { padding: 8px 10px 12px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; min-height: 74px; }
+.week > div:last-child { border-right: 0; }
+.week > .now { background: var(--accent-soft); }
+.week span { font-size: 14px; color: var(--ink-soft); }
+.week a { font-weight: 600; line-height: 1.25; text-decoration: none; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--line-strong); border-radius: var(--r); overflow: hidden; }
+.days button { min-height: 42px; padding: 0; border: 0; border-right: 1px solid var(--line-strong); background: var(--surface); }
+.days button:last-child { border-right: 0; }
+.days button[aria-pressed=true] { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.lots { border-top: 1px solid var(--line-strong); }
+.lots > div { display: grid; grid-template-columns: minmax(0, 1fr) 130px 130px 42px; gap: var(--s2); align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.lots.two > div { grid-template-columns: minmax(0, 1fr) 130px; }
+.choices { display: grid; border: 1px solid var(--line-strong); border-radius: var(--r); }
+.choices label { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-weight: 550; }
+.choices label:last-child { border-bottom: 0; }
+.choices input { width: 20px; height: 20px; accent-color: var(--primary); }
+.thumb { width: 64px; height: 64px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--bg); overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fromto { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--s3); align-items: end; }
+.fromto > svg { margin-bottom: 10px; }
+@media (max-width: 820px) {
+    .week { grid-template-columns: 1fr; }
+    .week > div { display: flex; flex-wrap: wrap; gap: 2px 12px; min-height: 0; padding: 7px var(--s3); border-right: 0; border-bottom: 1px solid var(--line); }
+    .week span { width: 48px; }
+    .lots:not(.two) > div { grid-template-columns: minmax(0, 1fr) 84px 92px 34px; }
+    .lots .icon { width: 34px; }
+}

@@ -23,9 +23,11 @@ async function sellOne(page: Page) {
     await expect(page.locator('.lines .line')).toHaveCount(0);
 }
 
+let known = '';       // one login for all tests: the server allows only a few a minute
 async function token(request: APIRequestContext) {
+    if (known) return known;
     const r = await request.post('api/v1/auth/login', { data: { login: 'owner@demo.example', password: PASSWORD, device: { uuid: crypto.randomUUID(), platform: 'web' } } });
-    return (await r.json()).token as string;
+    return known = (await r.json()).token as string;
 }
 async function salt(request: APIRequestContext) {
     const headers = { Authorization: `Bearer ${await token(request)}` };

@@ -3,7 +3,7 @@ import type { Found } from '../domain/scan';
 import { mainUnit, priceFor } from '../domain/scan';
 import { emptyCart, get, set, setCart, store } from './store';
 import { sync } from './sync';
-import type { Cart, CartLine, LocalSale, Payment, Product, Unit } from './types';
+import type { Cart, CartLine, ListItem, LocalSale, Payment, Product, Unit } from './types';
 
 export const sums = (cart: Cart, roundTo = get().me?.shop.settings.round_to ?? 100) =>
     bill(cart.lines.map((l) => ({ qty: l.qty, price: l.price, factor: l.factor, discount: l.discount, amount: l.amount })), cart.discount, roundTo);
@@ -50,6 +50,22 @@ export function setTier(tier: Cart['tier']) {
         const price = list ?? 0;
         return { ...l, list, price, qty: l.amount !== null && price > 0 ? qtyForAmount(l.amount, price, l.factor) : l.qty };
     }) });
+}
+
+/** A standing list as a new bill at today's prices. Gives back the names that could not be added. An open bill is put on hold first. */
+export async function fillCart(items: ListItem[], customer: Cart['customer'], tier: Cart['tier']): Promise<string[]> {
+    if (get().cart.lines.length) await hold();
+    const { products } = get();
+    const cart: Cart = { ...emptyCart(), tier, customer };
+    const missing: string[] = [];
+    for (const i of items) {
+        const p = products.find((x) => x.id === i.product_id && x.active);
+        const u = p?.units.find((x) => x.id === i.unit_id);
+        if (!p || !u || priceFor(u, tier) === null) { missing.push(p?.name_bn ?? '?'); continue; }
+        cart.lines.push(lineOf(p, u, i.qty, null, cart));
+    }
+    setCart(cart);
+    return missing;
 }
 
 /** How far the bill is below the shop's prices, as the server counts it, in 1/100 percent. */

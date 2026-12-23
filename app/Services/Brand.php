@@ -19,7 +19,7 @@ class Brand
     /** @return array{version: int, name_bn: string, name_en: string, logo_light: string, logo_dark: string, icon: string, primary: string, accent: string} */
     public function current(): array
     {
-        return Cache::rememberForever('brand', fn () => $this->describe(Branding::query()->latest('id')->first()));
+        return Cache::rememberForever(self::key(), fn () => $this->describe(Branding::query()->latest('id')->first()));
     }
 
     /** @return array<string, mixed> */
@@ -38,7 +38,7 @@ class Brand
     public function save(array $data, ?int $adminId, ?int $revertedFrom = null): Branding
     {
         $row = Branding::create($data + ['admin_id' => $adminId, 'reverted_from' => $revertedFrom]);
-        Cache::forget('brand');
+        Cache::forget(self::key());
 
         return $row;
     }
@@ -69,5 +69,11 @@ class Brand
         };
 
         return 0.2126 * $part(1) + 0.7152 * $part(3) + 0.0722 * $part(5);
+    }
+
+    /** The kept answer has whole addresses in it, so another domain needs another one. */
+    private static function key(): string
+    {
+        return 'brand:'.md5((string) config('app.url'));
     }
 }

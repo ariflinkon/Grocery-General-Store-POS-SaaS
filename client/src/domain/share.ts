@@ -1,5 +1,5 @@
-import type { Receipt } from '../lib/types';
-import { latin, qtyOf, taka } from './format';
+import type { Receipt, Statement } from '../lib/types';
+import { dateOf, digits, latin, monthOf, qtyOf, taka } from './format';
 
 /** 01711-000000, +880 1711 000000 or Bangla digits → 8801711000000. null when it is no Bangladeshi mobile number. */
 export function phone880(raw: string | null | undefined): string | null {
@@ -20,5 +20,17 @@ export function receiptText(r: Receipt, link: string | null): string {
     ].join('\n');
 }
 
-export const dueText = (shop: string, name: string, due: number) =>
-    `আসসালামু আলাইকুম ${name},\n*${shop}*-এ আপনার বাকি আছে *${taka(due, 'bn')}*। সুবিধামতো দিয়ে দিলে উপকার হয়।\nধন্যবাদ।`;
+export const dueText = (shop: string, name: string, due: number, link?: string | null) =>
+    `আসসালামু আলাইকুম ${name},\n*${shop}*-এ আপনার বাকি আছে *${taka(due, 'bn')}*। সুবিধামতো দিয়ে দিলে উপকার হয়।${link ? `\nপুরো হিসাব: ${link}` : ''}\nধন্যবাদ।`;
+
+export const linkText = (shop: string, name: string, link: string) => `${name}, *${shop}*-এ আপনার বাকির হিসাব যেকোনো সময় এখানে দেখতে পাবেন:\n${link}`;
+
+export function statementText(shop: string, name: string, s: Statement, link?: string | null): string {
+    return [`*${shop}*`, `${name}, ${monthOf(s.month, 'bn')} মাসের হিসাব`, '', ...(s.opening ? [`আগের জের: ${taka(s.opening, 'bn')}`] : []), `এ মাসে নিয়েছেন: ${taka(s.taken, 'bn')}`, `দিয়েছেন: ${taka(s.paid, 'bn')}`, `*বাকি: ${taka(s.closing, 'bn')}*`, ...(link ? ['', `মালের তালিকাসহ বিল: ${link}`] : []), '', 'ধন্যবাদ।'].join('\n');
+}
+
+export const halkhataText = (shop: string, name: string, title: string, day: string, due: number) =>
+    `আসসালামু আলাইকুম ${name},\n*${shop}*-এর *${title}*-এ আপনার দাওয়াত রইল।\nতারিখ: ${dateOf(day, 'bn')}${due > 0 ? `\nআপনার খাতায় বাকি আছে ${taka(due, 'bn')}।` : ''}\nমিষ্টিমুখ করে যাবেন।`;
+
+export const orderText = (shop: string, lines: { name: string; qty: string }[], note: string | null) =>
+    [`*${shop}*`, 'এই মালগুলো পাঠাবেন:', '', ...lines.map((l, i) => `${digits(i + 1, 'bn')}. ${l.name}: ${l.qty}`), ...(note ? ['', note] : []), '', 'ধন্যবাদ।'].join('\n');

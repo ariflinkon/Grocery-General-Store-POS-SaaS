@@ -1,5 +1,5 @@
 import { Barcode, X } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { amountOf, baseName, type Base } from '../domain/format';
 import { findCode, search } from '../domain/scan';
 import { t } from '../lib/i18n';
@@ -35,8 +35,14 @@ export function PickProduct({ value, onValue, label, autoFocus, unit }: { value:
 export const QtyBox = ({ base, value, onValue, ...rest }: { base: Base; value: number | null; onValue: (v: number | null) => void; autoFocus?: boolean; className?: string; 'aria-label'?: string }) =>
     <NumberBox key={base} {...rest} places={base === 'pc' ? 0 : 3} unit={baseName(base, true)} value={value} onValue={onValue} />;
 
-export const Tabs = ({ at, here, all }: { at: string; here: string; all: [string, string][] }) =>
-    <nav className="subnav">{all.map(([key, name]) => <a key={key} href={`#/${at}${key ? '/' + key : ''}`} aria-current={key === here ? 'page' : undefined}>{name}</a>)}</nav>;
+export function Tabs({ at, here, all }: { at: string; here: string; all: [string, string][] }) {
+    const row = useRef<HTMLElement>(null);
+    useEffect(() => {       // on a phone the chosen tab may stand outside the row
+        const tab = row.current?.querySelector<HTMLElement>('[aria-current]');
+        if (tab) row.current!.scrollLeft = tab.offsetLeft - row.current!.offsetLeft - (row.current!.clientWidth - tab.clientWidth) / 2;
+    }, [here]);
+    return <nav className="subnav" ref={row}>{all.map(([key, name]) => <a key={key} href={`#/${at}${key ? '/' + key : ''}`} aria-current={key === here ? 'page' : undefined}>{name}</a>)}</nav>;
+}
 
 /** A bar for the main action of a long form: always in reach. */
 export const SaveBar = ({ busy, disabled, onSave, children }: { busy: boolean; disabled?: boolean; onSave: () => void; children: React.ReactNode }) =>

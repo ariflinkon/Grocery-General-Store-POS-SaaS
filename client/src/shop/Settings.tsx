@@ -1,6 +1,6 @@
 import { Desktop, UserPlus } from '@phosphor-icons/react';
 import { useState } from 'react';
-import { dateOf, digits, plain, when } from '../domain/format';
+import { dateOf, digits, plain, todayYmd, when } from '../domain/format';
 import { SITE } from '../lib/api';
 import { getLang, setLang, t } from '../lib/i18n';
 import { choice, choose, connect, openDrawer, type Way, ways } from '../lib/printer';
@@ -8,7 +8,7 @@ import { connectScale, scaleReady, scaleSupported } from '../lib/scale';
 import { api, can, get, keepMe, signOut, useApp } from '../lib/store';
 import { sync } from '../lib/sync';
 import type { Person, Receipt, ShopInfo } from '../lib/types';
-import { Box, Btn, Check, Field, Loaded, NumberBox, Pick, problem, say, Text, useBusy, useLoad } from '../ui/kit';
+import { Box, Btn, Check, DateBox, Field, Loaded, NumberBox, Pick, problem, say, Text, useBusy, useLoad } from '../ui/kit';
 import { ReceiptBox } from './dialogs';
 import { Tabs } from './parts';
 
@@ -16,9 +16,9 @@ const role = (r: Person['role']) => ({ owner: t('মালিক', 'Owner'), man
 const setShop = (shop: ShopInfo) => keepMe({ ...get().me!, shop });
 
 export function Settings({ tab }: { tab?: string }) {
-    const all = [['me', t('আমার', 'Me')], ...(can('settings') ? [['shop', t('দোকান', 'Shop')], ['receipt', t('রসিদ', 'Receipt')]] : []), ['machines', t('প্রিন্টার ও স্কেল', 'Printer & scale')], ...(can('settings') ? [['people', t('কর্মচারী', 'Staff')], ['devices', t('ডিভাইস', 'Devices')], ['package', t('প্যাকেজ', 'Package')]] : [])] as [string, string][];
+    const all = [['me', t('আমার', 'Me')], ...(can('settings') ? [['shop', t('দোকান', 'Shop')], ['receipt', t('রসিদ', 'Receipt')]] : []), ['machines', t('প্রিন্টার ও স্কেল', 'Printer & scale')], ...(can('settings') ? [['people', t('কর্মচারী', 'Staff')], ['devices', t('ডিভাইস', 'Devices')], ['lock', t('হিসাব বন্ধ', 'Lock accounts')], ['package', t('প্যাকেজ', 'Package')]] : [])] as [string, string][];
     const here = all.some(([k]) => k === tab) ? tab! : can('settings') ? 'shop' : 'me';
-    const Part = { me: MePart, shop: ShopPart, receipt: ReceiptPart, machines: Machines, people: People, devices: Devices, package: Package }[here]!;
+    const Part = { me: MePart, shop: ShopPart, receipt: ReceiptPart, machines: Machines, people: People, devices: Devices, lock: Lock, package: Package }[here]!;
     return <div className="sheet-page slim"><h1>{t('সেটিংস', 'Settings')}</h1><Tabs at="settings" here={here} all={all} /><Part /></div>;
 }
 
@@ -122,6 +122,19 @@ function Devices() {
     const [busy, run] = useBusy();
     return <><p className="soft">{t('ফোন হারালে বা কেউ কাজ ছাড়লে এখান থেকে ডিভাইস বন্ধ করুন।', 'Block a device here when a phone is lost or somebody leaves.')}</p>
         <Loaded of={of}>{(d) => <div className="panel"><table className="list"><tbody>{d.devices.map((x) => <tr key={x.id}><td><div className="row"><Desktop size={24} /><div><b>{x.code}</b> {x.name}{x.this && <span className="tag"> {t('এটি', 'This one')}</span>}<div className="soft small">{x.last_seen_at && when(x.last_seen_at)}</div></div></div></td><td className="num">{!x.this && <Btn look={x.revoked ? 'plain' : 'bad'} busy={busy} onClick={() => run(async () => of.setData(await api('PUT', `devices/${x.id}`, { revoked: !x.revoked })))}>{x.revoked ? t('আবার চালু করুন', 'Allow again') : t('বন্ধ করুন', 'Block')}</Btn>}</td></tr>)}</tbody></table></div>}</Loaded></>;
+}
+
+/** Once a month is checked, nobody can change it by mistake. */
+function Lock() {
+    const shop = useApp((s) => s.me!.shop);
+    const last = new Date(Date.UTC(+todayYmd().slice(0, 4), +todayYmd().slice(5, 7) - 1, 0)).toISOString().slice(0, 10);
+    const [day, setDay] = useState(shop.locked_until ?? last);
+    const [busy, run] = useBusy();
+    const put = (until: string | null) => run(async () => { setShop((await api<{ shop: ShopInfo }>('PUT', 'settings/lock', { until })).shop); say(t('রাখা হয়েছে।', 'Saved.')); });
+    return <div className="panel pad stack"><h2>{shop.locked_until ? t(`${dateOf(shop.locked_until)} পর্যন্ত হিসাব বন্ধ`, `Locked up to ${dateOf(shop.locked_until)}`) : t('কোনো হিসাব বন্ধ করা নেই', 'Nothing is locked')}</h2>
+        <p className="soft">{t('মাসের হিসাব মিলিয়ে নেওয়ার পর বন্ধ করুন। বন্ধ সময়ের বিল আর কেউ বাতিল করতে বা নতুন করে ঢোকাতে পারবে না।', 'Lock a month after you have checked it. Its bills cannot be cancelled then, and no bill can be added to it.')}</p>
+        <Field label={t('কত তারিখ পর্যন্ত', 'Up to')}><DateBox value={day} onValue={setDay} max={todayYmd(-1)} /></Field>
+        <div className="row wrap"><Btn look="main" className="grow" busy={busy} disabled={!day || day === shop.locked_until} onClick={() => put(day)}>{t('এই তারিখ পর্যন্ত বন্ধ করুন', 'Lock up to this day')}</Btn>{shop.locked_until && <Btn busy={busy} onClick={() => put(null)}>{t('খুলে দিন', 'Open again')}</Btn>}</div></div>;
 }
 
 /** Packages are bought on the website only: the phone apps show the package and nothing to buy. */

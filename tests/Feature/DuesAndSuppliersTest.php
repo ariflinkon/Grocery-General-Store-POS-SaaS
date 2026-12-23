@@ -242,4 +242,12 @@ class DuesAndSuppliersTest extends TestCase
             $this->as($s['cashier'])->getJson("/api/v1/$path")->assertForbidden();
         }
     }
+
+    public function test_the_catalog_still_loads_after_a_customer_was_reminded(): void
+    {
+        $s = $this->shop();
+        $c = $this->as($s['owner'])->postJson('/api/v1/customers', ['uuid' => (string) Str::uuid(), 'name' => 'জামাল'])->assertOk()->json('customer');
+        $this->postJson('/api/v1/shared', ['kind' => 'due', 'customer' => $c['uuid']])->assertOk();
+        $this->assertNotNull($this->getJson('/api/v1/catalog')->assertOk()->json('customers.0.reminded_at'));
+    }
 }

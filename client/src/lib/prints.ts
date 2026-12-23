@@ -1,10 +1,10 @@
 import { kindName } from './kinds';
 import JsBarcode from 'jsbarcode';
-import { dateOf, digits, qtyOf, taka, todayYmd, when } from '../domain/format';
+import { dateOf, digits, monthOf, qtyOf, taka, todayYmd, when } from '../domain/format';
 import { getLang, t } from './i18n';
 import { esc, printPage } from './printer';
 import { METHOD } from './receipt';
-import type { Product, Receipt, ShopInfo, Unit } from './types';
+import type { Customer, Product, Receipt, ShopInfo, Statement, Unit } from './types';
 
 /** An in-store EAN-13 (they begin with 2). It must not begin like the labels of the shop's scale. */
 export function ownBarcode(scalePrefix: string): string {
@@ -53,4 +53,16 @@ export function printInvoice(r: Receipt, size: 'A4' | 'A5', footer: string | nul
         <tfoot>${r.discount || r.rounding ? row(t('মালের দাম', 'Subtotal'), taka(r.subtotal)) : ''}${r.discount ? row(t('ছাড়', 'Discount'), taka(-r.discount)) : ''}${r.rounding ? row(t('রাউন্ডিং', 'Rounding'), taka(r.rounding)) : ''}${row(t('মোট', 'Total'), taka(r.total), true)}${r.payments.filter((p) => p.amount).map((p) => row(t(...METHOD[p.method]), taka(p.amount))).join('')}</tfoot></table>
         <footer><span>${esc(footer || t('ধন্যবাদ, আবার আসবেন', 'Thank you, come again'))}</span><span class="sign">${esc(t('বিক্রেতার স্বাক্ষর', 'Signature'))}</span></footer>`,
     `@page{size:${size};margin:${size === 'A5' ? 9 : 15}mm}body{font-size:${size === 'A5' ? 9.5 : 11.5}pt;color:#000;background:#fff}header{display:flex;gap:5mm;align-items:center;border-bottom:.6mm solid #000;padding-bottom:3mm}header img{max-height:18mm;max-width:36mm}header div:nth-last-child(2){flex:1}h1{font-size:1.8em;margin:0}p{margin:0}.m{text-align:right}.to{margin:4mm 0}table{width:100%;border-collapse:collapse;margin-top:4mm}th{text-align:left;border-bottom:.4mm solid #000;padding:1.5mm}td{padding:1.5mm;border-bottom:.2mm solid #bbb;vertical-align:top}.n{text-align:right;white-space:nowrap}tfoot td{border:0;text-align:right;padding-block:.8mm}.s td{font-size:1.5em;font-weight:700}tr{break-inside:avoid}thead{display:table-header-group}footer{display:flex;justify-content:space-between;margin-top:16mm}.sign{border-top:.2mm solid #000;padding:1mm 6mm 0}`);
+}
+
+/** A customer's month on A4, with every item taken. */
+export function printStatement(shop: ShopInfo, c: Customer, s: Statement) {
+    const phone = (p: string | null) => (p ? digits(p.replace(/^880/, '0')) : '');
+    const names: Record<string, string> = { opening: t('আগের খাতার বাকি', 'From the old book'), sale: t('মেমো', 'Memo'), sale_void: t('বিল বাতিল', 'Cancelled'), return: t('মাল ফেরত', 'Returned'), receive: t('টাকা দিয়েছেন', 'Paid') };
+    let left = s.opening;
+    const rows = s.entries.map((e) => { left += e.amount; return `<tr><td>${esc(dateOf(e.at))}</td><td><b>${esc(names[e.type] ?? e.type)} ${esc(e.memo_no ?? '')}</b>${e.items.map((i) => `<div>${esc(t(i.name_bn, i.name_en || i.name_bn))} · ${esc(qtyOf(i))} · ${esc(taka(i.total))}</div>`).join('')}${e.total !== null && e.total !== e.amount ? `<div>${esc(t('তখনই দিয়েছেন', 'Paid then'))} ${esc(taka(e.total - e.amount))}</div>` : ''}</td><td class="n">${e.amount > 0 ? esc(taka(e.amount)) : ''}</td><td class="n">${e.amount < 0 ? esc(taka(-e.amount)) : ''}</td><td class="n">${esc(taka(left))}</td></tr>`; }).join('');
+    return printPage(`<header>${shop.logo ? `<img src="${esc(shop.logo)}">` : ''}<div><h1>${esc(shop.name)}</h1><p>${esc([shop.address, phone(shop.phone)].filter(Boolean).join(' · '))}</p></div><div class="n"><b>${esc(monthOf(s.month))}</b></div></header><p class="to"><b>${esc(c.name)}</b> ${esc([phone(c.phone), c.address].filter(Boolean).join(' · '))}</p>
+        <table><thead><tr><th>${esc(t('তারিখ', 'Date'))}</th><th>${esc(t('বিবরণ', 'What'))}</th><th class="n">${esc(t('বাকি নিলেন', 'Took'))}</th><th class="n">${esc(t('দিলেন', 'Paid'))}</th><th class="n">${esc(t('রইল', 'Left'))}</th></tr></thead><tbody><tr><td></td><td>${esc(t('আগের জের', 'Brought forward'))}</td><td></td><td></td><td class="n">${esc(taka(s.opening))}</td></tr>${rows}</tbody></table>
+        <div class="end"><span>${esc(t('মোট বাকি', 'Due'))}</span><b>${esc(taka(s.closing))}</b></div>`,
+    '@page{size:A4;margin:14mm}body{color:#000;background:#fff;font-size:11pt}header{display:flex;gap:5mm;align-items:center;border-bottom:.6mm solid #000;padding-bottom:3mm}header img{max-height:18mm;max-width:36mm}header div:nth-last-child(2){flex:1}h1{font-size:19pt;margin:0}p{margin:0}.to{margin:4mm 0;font-size:12.5pt}table{width:100%;border-collapse:collapse}th{text-align:left;border-bottom:.4mm solid #000;padding:1.5mm}td{padding:1.5mm;border-bottom:.2mm solid #bbb;vertical-align:top}td div{font-size:10pt}td:first-child{white-space:nowrap}.n{text-align:right;white-space:nowrap}tr{break-inside:avoid}thead{display:table-header-group}.end{display:flex;justify-content:space-between;align-items:baseline;border-top:.6mm solid #000;margin-top:3mm;padding-top:2mm;font-size:14pt}.end b{font-size:22pt}');
 }

@@ -67,3 +67,5 @@ export const when = (iso: string, lang: Lang = getLang()) => `${new Intl.DateTim
 /** A date (2026-12-24) as it is, or the day in Dhaka of a moment. */
 export const dateOf = (at: string, lang: Lang = getLang()) => new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: at.length > 10 ? zone : 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at.length > 10 ? at : at + 'T00:00:00Z'));
 export const todayYmd = (add = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(Date.now() + add * 864e5);
+export const monthOf = (ym: string, lang: Lang = getLang()) => new Intl.DateTimeFormat(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(ym + '-01T00:00:00Z'));
+export const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);

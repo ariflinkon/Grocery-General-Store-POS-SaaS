@@ -11,7 +11,7 @@ class Customer extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['due_date' => 'date:Y-m-d'];
+    protected $casts = ['due_date' => 'date:Y-m-d', 'reminded_at' => 'datetime'];
 
     public function entries()
     {

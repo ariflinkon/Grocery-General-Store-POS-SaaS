@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { API, ApiError, client } from './api';
+import { t } from './i18n';
 import { indexedDb, type Storage } from './storage';
 import type { Cart, Customer, HeldBill, LocalSale, Me, Product } from './types';
 
@@ -27,6 +28,12 @@ export const deviceUuid = () => {
     return id;
 };
 export const api = client(() => state.token, () => { if (state.token) signOut(false); });
+/** A picture that only signed-in people may see. The caller frees the address with URL.revokeObjectURL. */
+export async function picture(path: string): Promise<string> {
+    const res = await fetch(API + path, { headers: { Authorization: `Bearer ${state.token}` } });
+    if (!res.ok) throw new Error(t('ছবিটি আনা গেল না।', 'The picture could not be loaded.'));
+    return URL.createObjectURL(await res.blob());
+}
 export const can = (ability: string) => !!state.me?.user.abilities.includes(ability);
 
 async function open(token: string, me: Me) {

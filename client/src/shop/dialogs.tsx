@@ -123,7 +123,11 @@ export function Pay({ onDone, onClose, onCustomer }: { onDone: (r: Receipt, chan
     const app = [...APPS, 'card' as const].find((m) => (paid[m] ?? 0) > 0);
     const over = -rest > (paid.cash ?? 0);
     const needsName = (paid.due ?? 0) > 0 && !cart.customer;
-    const ready = rest <= 0 && !over && !needsName && (!app || seen);
+    // The server refuses such a bill of a cashier, so it must not be made here first.
+    const buyer = useApp((s) => s.customers.find((c) => c.uuid === cart.customer?.uuid));
+    const limit = buyer?.credit_limit ?? null;
+    const past = limit === null || !(paid.due ?? 0) ? 0 : buyer!.due + paid.due! - limit;
+    const ready = rest <= 0 && !over && !needsName && (past <= 0 || can('approve')) && (!app || seen);
     const high = cart.lines.filter((l) => { const u = products.find((p) => p.id === l.product_id)?.units.find((x) => x.id === l.unit_id); return u && overCap(u, l.price); });
     /** The name of a way takes all that is still open. The first choice replaces the cash that was filled in for you. */
     const fill = (m: Method) => {
@@ -149,7 +153,8 @@ export function Pay({ onDone, onClose, onCustomer }: { onDone: (r: Receipt, chan
                 <Money value={paid[m] ?? null} autoFocus={m === 'cash'} aria-label={methodName(m)} onValue={(v) => { setPaid({ ...paid, [m]: v }); setTouched(true); if (m !== 'cash') setSeen(false); }} />
             </div>)}</div>
             <div className="chips">{[...new Set([total - swap, ...[10000, 20000, 50000, 100000].filter((n) => n > total - swap)])].slice(0, 5).map((n) => <button type="button" key={n} onClick={() => { setPaid({ cash: n }); setTouched(true); }}>{n === total - swap ? t('ঠিক ', 'Exact ') : ''}{taka(n)}</button>)}</div>
-            {(paid.due ?? 0) > 0 && (cart.customer ? <p>{t('বাকি থাকবে:', 'Due from:')} <b>{cart.customer.name}</b></p> : <Btn look="go" onClick={onCustomer}><UserPlus size={20} />{t('কার বাকি? নাম দিন', 'Whose due? Add a name')}</Btn>)}
+            {(paid.due ?? 0) > 0 && (cart.customer ? <p>{t('বাকি থাকবে:', 'Due from:')} <b>{cart.customer.name}</b>{buyer && buyer.due > 0 && <span className="soft"> · {t('আগের বাকি', 'already owes')} {taka(buyer.due)}</span>}</p> : <Btn look="go" onClick={onCustomer}><UserPlus size={20} />{t('কার বাকি? নাম দিন', 'Whose due? Add a name')}</Btn>)}
+            {past > 0 && <p className="note bad">{t(`বাকির সীমা ${taka(limit!)}। এই বিলে ${taka(past)} বেশি হচ্ছে।`, `The credit limit is ${taka(limit!)}. This bill goes ${taka(past)} over it.`)}{!can('approve') && ' ' + t('কিছু টাকা নিন, বা ম্যানেজারকে বিলটি করতে বলুন।', 'Take some money now, or let the manager make the bill.')}</p>}
             {app && app !== 'card' && shop.bangla_qr && <div className="row" style={{ alignItems: 'flex-start' }}><img src={shop.bangla_qr} alt="Bangla QR" style={{ width: 170, height: 170, objectFit: 'contain', border: '1px solid var(--line)' }} /><p>{t('কাস্টমারকে এই QR দেখান।', 'Show this QR to the customer.')}<br /><b style={{ fontSize: 24 }}>{taka(paid[app] ?? 0)}</b></p></div>}
             {app && <Check on={seen} onValue={setSeen}>{t(`${METHOD[app][0]}: ${taka(paid[app] ?? 0)} এসেছে, দেখে নিয়েছি`, `${METHOD[app][1]}: I have seen that ${taka(paid[app] ?? 0)} arrived`)}</Check>}
             {rest > 0 ? <div className="sum-big red"><span>{t('আরও লাগবে', 'Still to pay')}</span><b>{taka(rest)}</b></div> : <div className="sum-big"><span>{over ? t('বেশি লেখা হয়েছে', 'Too much is written') : t('ফেরত দিন', 'Change')}</span><b className={over ? 'red' : ''}>{taka(over ? -rest : change)}</b></div>}

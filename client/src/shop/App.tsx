@@ -24,11 +24,11 @@ const places = (): Place[] => [
     { path: 'today', name: t('আজ', 'Today'), icon: HouseLine, needs: 'reports', draw: () => <Today /> },
     { path: 'pos', name: t('বিক্রি', 'Sell'), icon: CashRegister, needs: 'sell', draw: () => <Pos /> },
     { path: 'bills', name: t('বিল', 'Bills'), icon: Receipt, needs: 'sell', draw: (r) => <Bills id={r[0]} /> },
-    { path: 'due', name: t('বাকির খাতা', 'Due book'), icon: BookOpenText, needs: 'customers', draw: (r) => <Due uuid={r[0]} /> },
+    { path: 'due', name: t('বাকির খাতা', 'Due book'), icon: BookOpenText, needs: 'customers', draw: (r) => <Due path={r} /> },
     { path: 'goods', name: t('মালপত্র', 'Goods'), icon: Package, draw: (r) => <Goods id={r[0]} /> },
     { path: 'stock', name: t('স্টক', 'Stock'), icon: Warning, needs: 'stock', draw: (r) => <Stock tab={r[0]} /> },
-    { path: 'buy', name: t('মাল তুলুন', 'Stock in'), icon: ShoppingBagOpen, needs: 'purchase', draw: () => <Buy /> },
-    { path: 'cash', name: t('ক্যাশ', 'Cash'), icon: Vault, needs: 'cash', draw: () => <Cash /> },
+    { path: 'buy', name: t('মাল তুলুন', 'Stock in'), icon: ShoppingBagOpen, needs: 'purchase', draw: (r) => <Buy path={r} /> },
+    { path: 'cash', name: t('ক্যাশ', 'Cash'), icon: Vault, needs: 'cash', draw: (r) => <Cash tab={r[0]} /> },
     { path: 'report', name: t('হিসাব', 'Reports'), icon: ChartBar, needs: 'reports', draw: () => <Report /> },
     { path: 'settings', name: t('সেটিংস', 'Settings'), icon: Storefront, draw: (r) => <Settings tab={r[0]} /> },
 ];
@@ -78,10 +78,13 @@ function SyncState() {
 
 /** One line under the bar, only when something needs a person. */
 function Strip() {
+    const online = useApp((s) => s.online);
+    const failed = useApp((s) => s.failed);
     const shop = useApp((s) => s.me!.shop);
     const stuck = useApp((s) => s.sales.filter((x) => x.status === 'rejected').length);
     if (stuck) return <div className="strip bad row"><span className="grow">{t(`${digits(stuck)}টি বিল জমা হয়নি, দেখা দরকার।`, `${stuck} bills were not accepted and need a look.`)}</span><a href="#/bills/stuck" style={{ color: 'inherit' }}>{t('দেখুন', 'Look')}</a></div>;
     if (!shop.writable || (shop.access_until && new Date(shop.access_until).getTime() < Date.now())) return <div className="strip bad">{t('প্যাকেজের মেয়াদ শেষ। পুরোনো হিসাব দেখা যাবে, নতুন বিল হবে না।', 'The package has ended. You can read everything, but not make new bills.')}</div>;
+    if (online && failed) return <div className="strip bad row"><span className="grow">{t('সার্ভার থেকে নতুন হিসাব আসছে না, তাই পুরোনোটা দেখা যেতে পারে।', 'Nothing new comes from the server, so what you see may be old.')} {failed}</span><button type="button" className="link" style={{ color: 'inherit' }} onClick={() => void sync()}>{t('আবার চেষ্টা', 'Try again')}</button></div>;
     const days = shop.access_until ? Math.ceil((new Date(shop.access_until).getTime() - Date.now()) / 864e5) : 99;
     if (days <= 5 && can('settings')) return <div className="strip">{t(`প্যাকেজের মেয়াদ আর ${digits(days)} দিন আছে।`, `The package ends in ${days} days.`)}</div>;
     return null;
