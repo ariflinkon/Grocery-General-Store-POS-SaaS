@@ -40,7 +40,7 @@ class Present
             'id' => $s->id, 'name' => $s->name, 'phone' => $s->phone, 'address' => $s->address,
             'logo' => $s->logo ? asset("uploads/$s->logo") : null, 'bangla_qr' => $s->bangla_qr ? asset("uploads/$s->bangla_qr") : null,
             'settings' => array_merge(Shop::SETTINGS, $s->settings), 'status' => $s->writable() ? $s->status : ($s->status === 'suspended' ? 'suspended' : 'expired'),
-            'access_until' => $s->access_until?->toIso8601String(), 'writable' => $s->writable(),
+            'access_until' => $s->access_until?->toIso8601String(), 'writable' => $s->writable(), 'locked_until' => $s->locked_until?->format('Y-m-d'),
             'plan' => $plan === null ? null : ['code' => $plan->code, 'name_bn' => $plan->name_bn, 'name_en' => $plan->name_en, 'limits' => $plan->limits, 'features' => $plan->features],
         ];
     }
@@ -66,7 +66,7 @@ class Present
 
     public static function customer(Customer $c, int $due): array
     {
-        return ['id' => $c->id, 'uuid' => $c->uuid, 'name' => $c->name, 'phone' => $c->phone, 'address' => $c->address, 'tier' => $c->tier, 'credit_limit' => $c->credit_limit, 'due_date' => $c->due_date?->format('Y-m-d'), 'due' => $due];
+        return ['id' => $c->id, 'uuid' => $c->uuid, 'name' => $c->name, 'phone' => $c->phone, 'address' => $c->address, 'tier' => $c->tier, 'credit_limit' => $c->credit_limit, 'due_date' => $c->due_date?->format('Y-m-d'), 'reminded_at' => $c->reminded_at?->toIso8601String(), 'due' => $due];
     }
 
     public static function sale(Sale $s, bool $full = false): array

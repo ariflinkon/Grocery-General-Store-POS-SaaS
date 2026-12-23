@@ -11,5 +11,15 @@ class CashSession extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['opened_at' => 'datetime', 'closed_at' => 'datetime'];
+    protected $casts = ['opened_at' => 'datetime', 'closed_at' => 'datetime', 'notes' => 'array'];
+
+    public function opener()
+    {
+        return $this->belongsTo(User::class, 'opened_by');
+    }
+
+    public function closer()
+    {
+        return $this->belongsTo(User::class, 'closed_by');
+    }
 }

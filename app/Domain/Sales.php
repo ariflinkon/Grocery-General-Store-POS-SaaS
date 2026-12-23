@@ -49,6 +49,7 @@ class Sales
             $soldAt = Carbon::parse($data['sold_at'])->utc();
             $soldAt = $soldAt->isAfter(now()) ? now() : $soldAt;
             $this->checkAccess($soldAt);
+            Period::check($soldAt);
 
             $products = $this->stock->lock(array_column($data['items'], 'product_id'));
             $units = ProductUnit::query()->whereIn('product_id', $products->keys())->get()->keyBy('id');
@@ -59,6 +60,7 @@ class Sales
             $approver = $person->allows('approve') && ($person->id === $seller->id || ($data['approve'] ?? false)) ? $person : null;
             $this->checkDiscount($data, $lines, $bill, $seller, $approver);
             $customer = $this->customer($data['customer'] ?? null);
+            $approver === null && $this->checkCredit($data['payments'], $customer);
             $exchange = $this->checkPayments($data, $bill['total'], $customer);
 
             $sale = Sale::create([
@@ -96,6 +98,7 @@ class Sales
             if ($sale->status === 'void') {
                 return $sale;
             }
+            Period::check($sale->sold_at);
             if ($sale->returns()->exists() || $sale->payments()->where('method', 'exchange')->exists()) {
                 throw new DomainError('void_has_return', 'এই বিলে ফেরত বা বদল আছে, তাই বাতিল করা যাবে না। বাকি মাল ফেরত নিন।', 'This bill has a return or an exchange, so it cannot be cancelled. Return the rest instead.');
             }
@@ -256,6 +259,18 @@ class Sales
         }
         if ($given * 10000 > $limit * $full) {
             throw new DomainError('discount_limit', 'এত ছাড় দেওয়ার অনুমতি নেই। ম্যানেজারের অনুমোদন লাগবে।', 'This discount is over your limit. A manager must approve it.', 403);
+        }
+    }
+
+    /** A limit the owner has set for this customer. A manager may go over it. */
+    private function checkCredit(array $payments, ?Customer $customer): void
+    {
+        $due = (int) collect($payments)->where('method', 'due')->sum('amount');
+        if ($due === 0 || $customer?->credit_limit === null) {
+            return;
+        }
+        if ($due + (int) DueEntry::query()->where('customer_id', $customer->id)->sum('amount') > $customer->credit_limit) {
+            throw new DomainError('credit_limit', "{$customer->name}-এর বাকির সীমা পার হয়ে যাচ্ছে। ম্যানেজারের অনুমোদন লাগবে।", "This is over the credit limit of {$customer->name}. A manager must approve it.", 403);
         }
     }
 

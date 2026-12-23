@@ -8,10 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Present;
 use App\Models\Batch;
 use App\Models\Product;
-use App\Models\Purchase;
 use App\Models\StockDocument;
-use App\Models\Supplier;
-use App\Models\SupplierEntry;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 
@@ -28,33 +25,6 @@ class StockController extends Controller
             'low' => $low->map(fn (Product $p) => ['id' => $p->id, 'name_bn' => $p->name_bn, 'name_en' => $p->name_en, 'base' => $p->base, 'stock' => $p->stock_qty, 'low_stock' => $p->low_stock]),
             'expiring' => $expiring->map(fn (Batch $b) => ['product_id' => $b->product_id, 'name_bn' => $b->product->name_bn, 'name_en' => $b->product->name_en, 'base' => $b->product->base, 'days' => (int) $today->diffInDays($b->expiry->copy()->shiftTimezone('Asia/Dhaka'), false)] + Present::batchWithCost($b)),
         ];
-    }
-
-    public function purchases()
-    {
-        return ['purchases' => Purchase::query()->with(['supplier', 'items.product', 'items.unit', 'items.batch'])->latest('id')->limit(100)->get()->map(fn (Purchase $p) => [
-            'id' => $p->id, 'at' => $p->purchased_at->toIso8601String(), 'supplier' => $p->supplier?->name, 'invoice_no' => $p->invoice_no, 'total' => $p->total, 'paid' => $p->paid,
-            'items' => $p->items->map(fn ($i) => ['name_bn' => $i->product->name_bn, 'name_en' => $i->product->name_en, 'base' => $i->product->base, 'unit_bn' => $i->unit->name_bn, 'unit_en' => $i->unit->name_en, 'factor' => $i->unit->factor, 'qty' => $i->qty, 'free_qty' => $i->free_qty, 'cost' => $i->cost, 'expiry' => $i->batch->expiry?->format('Y-m-d')]),
-        ])];
-    }
-
-    public function suppliers()
-    {
-        $owed = SupplierEntry::query()->groupBy('supplier_id')->selectRaw('supplier_id, sum(amount) as owed')->pluck('owed', 'supplier_id');
-
-        return ['suppliers' => Supplier::query()->orderBy('name')->get()->map(fn (Supplier $s) => ['id' => $s->id, 'name' => $s->name, 'phone' => $s->phone, 'owed' => (int) ($owed[$s->id] ?? 0)])];
-    }
-
-    public function purchase(Request $request, StockIn $stock)
-    {
-        $data = $request->validate([
-            'uuid' => 'required|uuid', 'supplier' => 'nullable|array', 'supplier.id' => 'nullable|integer', 'supplier.name' => 'required_without:supplier.id|string|max:120', 'supplier.phone' => 'nullable|string|max:20',
-            'invoice_no' => 'nullable|string|max:60', 'paid' => 'required|integer|min:0', 'paid_from' => 'required|in:cash,bkash,nagad,rocket,card',
-            'items' => 'required|array|list|min:1|max:200', 'items.*.product_id' => 'required|integer', 'items.*.unit_id' => 'required|integer', 'items.*.qty' => 'required|integer|min:1|max:10000000000', 'items.*.free_qty' => 'nullable|integer|min:0|max:10000000000',
-            'items.*.cost' => 'required|integer|min:0|max:100000000000', 'items.*.expiry' => 'nullable|date_format:Y-m-d', 'items.*.batch_no' => 'nullable|string|max:60', 'items.*.mrp' => 'nullable|integer|min:0', 'items.*.retail' => 'nullable|integer|min:1',
-        ]);
-
-        return ['id' => $stock->purchase($data)->id];
     }
 
     public function repack(Request $request, StockIn $stock)

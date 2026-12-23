@@ -3,11 +3,13 @@
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\PublicApi\SiteController;
 use App\Http\Controllers\Shop\AuthController;
+use App\Http\Controllers\Shop\DueController;
 use App\Http\Controllers\Shop\MoneyController;
 use App\Http\Controllers\Shop\ProductController;
 use App\Http\Controllers\Shop\SaleController;
 use App\Http\Controllers\Shop\SettingsController;
 use App\Http\Controllers\Shop\StockController;
+use App\Http\Controllers\Shop\SupplyController;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\EnterShop;
 use Illuminate\Support\Facades\Route;
@@ -39,9 +41,34 @@ Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
     Route::post('sales/{id}/void', [SaleController::class, 'void'])->whereNumber('id')->middleware('allow:void,write');
     Route::post('sales/{id}/link', [SaleController::class, 'link'])->whereNumber('id')->middleware('allow:approve,write');
 
-    Route::get('customers/{id}', [MoneyController::class, 'customer'])->whereNumber('id')->middleware('allow:customers');
-    Route::post('customers', [MoneyController::class, 'saveCustomer'])->middleware('allow:customers,write');
-    Route::post('customers/{id}/receive', [MoneyController::class, 'receive'])->whereNumber('id')->middleware('allow:customers,write');
+    Route::middleware('allow:customers')->group(function () {
+        Route::get('customers/ages', [DueController::class, 'ages']);
+        Route::get('customers/{id}', [DueController::class, 'customer'])->whereNumber('id');
+        Route::get('customers/{id}/statement', [DueController::class, 'statement'])->whereNumber('id');
+        Route::get('halkhatas', [DueController::class, 'halkhatas']);
+        Route::get('halkhatas/{id}', [DueController::class, 'halkhata'])->whereNumber('id');
+        Route::get('deposits', [DueController::class, 'deposits']);
+    });
+    Route::middleware('allow:customers,write')->group(function () {
+        Route::post('customers', [DueController::class, 'save']);
+        Route::post('customers/{id}/receive', [DueController::class, 'receive'])->whereNumber('id');
+        Route::post('customers/{id}/lists', [DueController::class, 'saveList'])->whereNumber('id');
+        Route::delete('customers/{id}/lists/{list}', [DueController::class, 'dropList'])->whereNumber(['id', 'list']);
+        Route::post('customers/{id}/link', [DueController::class, 'link'])->whereNumber('id');
+        Route::post('halkhatas/{id}/invited/{customer}', [DueController::class, 'invited'])->whereNumber(['id', 'customer']);
+        Route::post('deposits', [DueController::class, 'deposit']);
+    });
+    Route::get('cheques', [DueController::class, 'cheques'])->middleware('allow:approve');
+    Route::middleware('allow:approve,write')->group(function () {
+        Route::post('customers/import', [DueController::class, 'import']);
+        Route::post('halkhatas', [DueController::class, 'openHalkhata']);
+        Route::post('deposits/items', [DueController::class, 'depositItem']);
+        Route::post('cheques', [DueController::class, 'saveCheque']);
+        Route::post('cheques/{id}', [DueController::class, 'settleCheque'])->whereNumber('id');
+        Route::post('cash/transfer', [MoneyController::class, 'transfer']);
+        Route::post('cash/adjust', [MoneyController::class, 'adjust']);
+    });
+    Route::get('cash/accounts/{account}', [MoneyController::class, 'account'])->whereIn('account', ['bkash', 'nagad', 'rocket', 'card', 'bank'])->middleware('allow:approve');
 
     Route::get('cash', [MoneyController::class, 'cash'])->middleware('allow:cash');
     Route::middleware('allow:cash,write')->group(function () {
@@ -66,14 +93,30 @@ Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
         Route::post('stock/audit', [StockController::class, 'audit']);
         Route::post('stock/{type}', [StockController::class, 'loss'])->whereIn('type', ['damage', 'shrink']);
     });
-    Route::get('purchases', [StockController::class, 'purchases'])->middleware('allow:purchase');
-    Route::get('suppliers', [StockController::class, 'suppliers'])->middleware('allow:purchase');
-    Route::post('purchases', [StockController::class, 'purchase'])->middleware('allow:purchase,write');
+    Route::middleware('allow:purchase')->group(function () {
+        Route::get('purchases', [SupplyController::class, 'purchases']);
+        Route::get('purchases/{id}/photos/{photo}', [SupplyController::class, 'photo'])->whereNumber(['id', 'photo']);
+        Route::get('suppliers', [SupplyController::class, 'suppliers']);
+        Route::get('suppliers/{id}', [SupplyController::class, 'supplier'])->whereNumber('id');
+        Route::get('claims', [SupplyController::class, 'claims']);
+        Route::get('orders', [SupplyController::class, 'orders']);
+    });
+    Route::middleware('allow:purchase,write')->group(function () {
+        Route::post('purchases', [SupplyController::class, 'purchase']);
+        Route::post('purchases/{id}/photos', [SupplyController::class, 'addPhoto'])->whereNumber('id');
+        Route::post('suppliers', [SupplyController::class, 'saveSupplier']);
+        Route::post('suppliers/{id}/pay', [SupplyController::class, 'pay'])->whereNumber('id');
+        Route::post('claims', [SupplyController::class, 'claim']);
+        Route::post('claims/{id}', [SupplyController::class, 'settleClaim'])->whereNumber('id');
+        Route::post('orders', [SupplyController::class, 'saveOrder']);
+        Route::delete('orders/{id}', [SupplyController::class, 'cancelOrder'])->whereNumber('id');
+    });
 
     Route::get('reports/days', [MoneyController::class, 'report'])->middleware('allow:reports');
 
     Route::middleware('allow:settings')->group(function () {
         Route::put('settings', [SettingsController::class, 'save']);
+        Route::put('settings/lock', [SettingsController::class, 'lock']);
         Route::post('settings/{kind}', [SettingsController::class, 'picture'])->whereIn('kind', ['logo', 'bangla_qr']);
         Route::delete('settings/{kind}', [SettingsController::class, 'removePicture'])->whereIn('kind', ['logo', 'bangla_qr']);
         Route::get('subscription', [SettingsController::class, 'subscription']);

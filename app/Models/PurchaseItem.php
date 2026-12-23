@@ -23,6 +23,11 @@ class PurchaseItem extends Model
         return $this->belongsTo(ProductUnit::class, 'product_unit_id');
     }
 
+    public function purchase()
+    {
+        return $this->belongsTo(Purchase::class);
+    }
+
     public function batch()
     {
         return $this->belongsTo(Batch::class);

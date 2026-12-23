@@ -6,11 +6,15 @@ use App\Models\CashEntry;
 use App\Models\CashSession;
 use App\Support\Tenant;
 use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
 
 /** The drawer and the mobile accounts. A session runs from one count of the drawer to the next. */
 class CashBook
 {
-    public const ACCOUNTS = ['cash', 'bkash', 'nagad', 'rocket', 'card'];
+    public const ACCOUNTS = ['cash', 'bkash', 'nagad', 'rocket', 'card', 'bank'];
+
+    /** Types that lower the profit. */
+    public const SPENT = ['expense', 'mfs_charge'];
 
     /** Entries a person makes by hand: type => sign. */
     public const MANUAL = ['expense' => -1, 'owner_out' => -1, 'owner_in' => 1];
@@ -22,7 +26,7 @@ class CashBook
         return CashEntry::create([
             'uuid' => $ref['uuid'] ?? null, 'branch_id' => Tenant::branchId(), 'cash_session_id' => $account === 'cash' ? $this->sessionAt($at)->id : null,
             'account' => $account, 'type' => $type, 'amount' => $amount, 'ref_type' => $ref['ref_type'] ?? null, 'ref_id' => $ref['ref_id'] ?? null,
-            'note' => $ref['note'] ?? null, 'user_id' => Tenant::user()->id, 'occurred_at' => $at,
+            'note' => $ref['note'] ?? null, 'category' => $ref['category'] ?? null, 'user_id' => Tenant::user()->id, 'occurred_at' => $at,
         ]);
     }
 
@@ -46,12 +50,47 @@ class CashBook
         return $session->opening + (int) CashEntry::query()->where(['cash_session_id' => $session->id, 'account' => 'cash'])->sum('amount');
     }
 
-    public function close(int $counted, ?string $note): CashSession
+    public function close(int $counted, ?string $note, ?array $notes = null): CashSession
     {
         $session = $this->current() ?? throw new DomainError('cash_not_open', 'এখন কোনো ক্যাশ খোলা নেই।', 'No cash drawer is open.');
-        $session->update(['counted' => $counted, 'expected' => $this->expected($session), 'note' => $note, 'closed_by' => Tenant::user()->id, 'closed_at' => now()]);
+        $session->update(['counted' => $counted, 'expected' => $this->expected($session), 'note' => $note, 'notes' => $notes, 'closed_by' => Tenant::user()->id, 'closed_at' => now()]);
 
         return $session;
+    }
+
+    /** Between the drawer, mobile accounts and the bank. What the operator keeps for it is a cost of the shop. */
+    public function transfer(array $data): void
+    {
+        DB::transaction(function () use ($data) {
+            $this->once($data['uuid'], function () use ($data) {
+                $out = $this->post($data['from'], 'transfer_out', -$data['amount'], ['uuid' => $data['uuid'], 'note' => $data['note'] ?? null]);
+                $ref = ['ref_type' => 'cash_entry', 'ref_id' => $out->id, 'note' => $data['note'] ?? null];
+                $this->post($data['to'], 'transfer_in', $data['amount'], $ref);
+                ($data['fee'] ?? 0) > 0 && $this->post($data['from'], 'mfs_charge', -$data['fee'], $ref);
+            });
+        });
+    }
+
+    /** The app of the bank or operator shows another balance: the difference is written down, not hidden. */
+    public function adjust(string $account, int $balance, string $uuid): void
+    {
+        $this->once($uuid, function () use ($account, $balance, $uuid) {
+            $difference = $balance - ($this->balances()[$account] ?? 0);
+            $difference !== 0 && $this->post($account, 'adjust', $difference, ['uuid' => $uuid]);
+        });
+    }
+
+    /** @return array<string, int> what is in each account except the drawer */
+    public function balances(): array
+    {
+        $sums = CashEntry::query()->where('account', '!=', 'cash')->groupBy('account')->selectRaw('account, sum(amount) as total')->pluck('total', 'account');
+
+        return collect(self::ACCOUNTS)->reject(fn ($a) => $a === 'cash')->mapWithKeys(fn ($a) => [$a => (int) ($sums[$a] ?? 0)])->all();
+    }
+
+    public function once(string $uuid, callable $do): void
+    {
+        CashEntry::query()->where('uuid', $uuid)->exists() || $do();
     }
 
     /** What stayed in the drawer at the last count is what the next session starts with. */

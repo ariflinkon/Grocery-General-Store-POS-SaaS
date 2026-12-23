@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\PublicApi;
 
+use App\Domain\Dues;
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\Plan;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -13,6 +15,8 @@ use App\Support\Tenant;
 
 class SiteController extends Controller
 {
+    private const PRIVATE = ['X-Robots-Tag' => 'noindex', 'Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer'];
+
     public function home(Brand $brand, Geckox $geckox)
     {
         return view('public.home', $this->page($brand) + [
@@ -30,7 +34,23 @@ class SiteController extends Controller
         $shop = Shop::query()->findOrFail($found->shop_id);
         $sale = Tenant::run($shop, null, fn () => Sale::query()->with(['items', 'payments', 'returns'])->findOrFail($found->id));
 
-        return response()->view('public.receipt', $this->page($brand) + ['shop' => $shop, 'sale' => $sale])->withHeaders(['X-Robots-Tag' => 'noindex', 'Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer']);
+        return response()->view('public.receipt', $this->page($brand) + ['shop' => $shop, 'sale' => $sale])->withHeaders(self::PRIVATE);
+    }
+
+    /** What a customer owes, for that customer. The shop can take the address back at any time. */
+    public function dueBook(string $token, Brand $brand, Dues $dues)
+    {
+        $found = Customer::query()->withoutGlobalScope('shop')->where('link_token', $token)->first(['id', 'shop_id']);
+        abort_if($found === null, 404);
+        $shop = Shop::query()->findOrFail($found->shop_id);
+        $month = request()->validate(['month' => 'nullable|date_format:Y-m'])['month'] ?? now('Asia/Dhaka')->format('Y-m');
+        $data = Tenant::run($shop, null, function () use ($found, $dues, $month) {
+            $customer = Customer::query()->findOrFail($found->id);
+
+            return ['customer' => $customer, 'due' => $dues->owed($customer->id), 'month' => $dues->statement($customer, $month)];
+        });
+
+        return response()->view('public.due', $this->page($brand) + ['shop' => $shop] + $data)->withHeaders(self::PRIVATE);
     }
 
     public function branding(Brand $brand, Geckox $geckox)

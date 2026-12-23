@@ -10,4 +10,6 @@ class Supplier extends Model
     use BelongsToShop;
 
     protected $guarded = ['id'];
+
+    protected $casts = ['visit_days' => 'array'];
 }

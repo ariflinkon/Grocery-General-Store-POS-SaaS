@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Domain\DomainError;
+use App\Domain\Period;
 use App\Http\Controllers\Controller;
 use App\Http\Present;
 use App\Models\Device;
@@ -29,6 +30,13 @@ class SettingsController extends Controller
         $shop->update(['name' => $data['name'], 'phone' => $data['phone'] ?? null, 'address' => $data['address'] ?? null, 'settings' => array_merge($shop->settings, $settings)]);
 
         return ['shop' => Present::shop($shop)];
+    }
+
+    public function lock(Request $request)
+    {
+        Period::lock($request->validate(['until' => 'present|nullable|date_format:Y-m-d'])['until']);
+
+        return ['shop' => Present::shop(Tenant::shop())];
     }
 
     /** The shop's own logo and Bangla QR. They have nothing to do with the look of the product. */

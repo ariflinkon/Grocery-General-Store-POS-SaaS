@@ -50,6 +50,21 @@ class Show
         return $item->qty % $item->factor === 0 ? $this->digits(intdiv($item->qty, $item->factor)).(preg_match('/^[\d০-৯]/u', $unit) ? ' × ' : ' ').$unit : $this->digits($item->qty).' '.$this->t('পিস', 'pc');
     }
 
+    /** "2026-12" as ডিসে ২০২৬. */
+    public function month(string $ym): string
+    {
+        [$y, $m] = explode('-', $ym);
+
+        return $this->bangla ? self::MONTHS[$m - 1].' '.$this->digits($y) : date('M Y', mktime(0, 0, 0, (int) $m, 1, (int) $y));
+    }
+
+    public function day(CarbonInterface $at): string
+    {
+        $at = $at->copy()->setTimezone('Asia/Dhaka');
+
+        return $this->bangla ? $this->digits($at->format('j')).' '.self::MONTHS[$at->month - 1] : $at->format('j M');
+    }
+
     public function when(CarbonInterface $at): string
     {
         $at = $at->copy()->setTimezone('Asia/Dhaka');

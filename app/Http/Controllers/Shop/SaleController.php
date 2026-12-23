@@ -6,6 +6,7 @@ use App\Domain\DomainError;
 use App\Domain\Sales;
 use App\Http\Controllers\Controller;
 use App\Http\Present;
+use App\Models\Customer;
 use App\Models\Sale;
 use App\Models\ShareEvent;
 use App\Models\User;
@@ -109,8 +110,11 @@ class SaleController extends Controller
     /** Counts presses of the share button, nothing else. */
     public function shared(Request $request)
     {
-        $data = $request->validate(['kind' => 'required|in:receipt,due,statement,order']);
-        ShareEvent::create($data + ['user_id' => Tenant::user()->id]);
+        $data = $request->validate(['kind' => 'required|in:receipt,due,statement,order,link,halkhata', 'customer' => 'nullable|uuid']);
+        ShareEvent::create(['kind' => $data['kind'], 'user_id' => Tenant::user()->id]);
+        if ($data['kind'] === 'due' && isset($data['customer'])) {
+            Customer::query()->where('uuid', $data['customer'])->first()?->update(['reminded_at' => now()]);
+        }
 
         return ['ok' => true];
     }

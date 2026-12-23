@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\AppendOnlyTables;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -320,28 +320,7 @@ return new class extends Migration
             $t->index(['shop_id', 'account', 'occurred_at']);
         });
 
-        $this->guardLedgers();
-    }
-
-    /** The database itself refuses to change or delete a ledger row. Hosts that forbid triggers still have the check in LedgerModel. */
-    private function guardLedgers(): void
-    {
-        $driver = DB::getDriverName();
-        foreach (self::LEDGERS as $table) {
-            foreach (['UPDATE', 'DELETE'] as $event) {
-                $name = "{$table}_no_".strtolower($event);
-                $sql = match ($driver) {
-                    'sqlite' => "CREATE TRIGGER $name BEFORE $event ON $table BEGIN SELECT RAISE(ABORT, '$table is append-only'); END",
-                    'mysql', 'mariadb' => "CREATE TRIGGER $name BEFORE $event ON $table FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '$table is append-only'",
-                    default => null,
-                };
-                try {
-                    $sql && DB::unprepared($sql);
-                } catch (Throwable $e) {
-                    logger()->warning("No trigger on $table: ".$e->getMessage());
-                }
-            }
-        }
+        AppendOnlyTables::guard(self::LEDGERS);
     }
 
     public function down(): void

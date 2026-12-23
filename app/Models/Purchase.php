@@ -22,4 +22,9 @@ class Purchase extends Model
     {
         return $this->belongsTo(Supplier::class);
     }
+
+    public function photos()
+    {
+        return $this->hasMany(PurchasePhoto::class);
+    }
 }

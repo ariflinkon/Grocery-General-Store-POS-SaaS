@@ -8,7 +8,7 @@ class Shop extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['settings' => 'array', 'access_until' => 'datetime', 'access_checked_at' => 'datetime'];
+    protected $casts = ['settings' => 'array', 'access_until' => 'datetime', 'access_checked_at' => 'datetime', 'locked_until' => 'date:Y-m-d'];
 
     public const SETTINGS = [
         'round_to' => 100,            // paisa: 0, 100 or 500

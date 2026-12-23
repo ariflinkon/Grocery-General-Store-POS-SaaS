@@ -86,6 +86,18 @@ class StockLedger
         return ['cost' => $cost, 'short' => $left, 'expiry' => $expiry];
     }
 
+    /** Takes from one chosen batch, such as goods that go back to the supplier. */
+    public function consumeBatch(Product $product, Batch $batch, int $qty, string $type, array $ref): int
+    {
+        if ($batch->product_id !== $product->id || $qty > $batch->qty_on_hand) {
+            throw new DomainError('not_enough_stock', "“{$product->name_bn}” এত স্টকে নেই।", "There is not that much “{$product->name_bn}” in stock.", 422, ['product_id' => $product->id]);
+        }
+        $cost = $this->costOf($batch, $qty);
+        $this->write($product, $batch, $type, -$qty, -$cost, $ref);
+
+        return $cost;
+    }
+
     /** Puts back part of a sold line, into the batches it came from and at the cost it left with. */
     public function giveBack(Product $product, int $lineId, int $qty, string $type, array $ref): int
     {
