@@ -4,7 +4,6 @@ namespace App\Domain;
 
 use App\Models\Offer;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
