@@ -1,0 +1,98 @@
+import { ArrowsClockwise, BookOpenText, CashRegister, ChartBar, CloudCheck, CloudSlash, DotsThree, HouseLine, Package, Receipt, ShoppingBagOpen, Storefront, UserCircle, Vault, Warning } from '@phosphor-icons/react';
+import { lazy, type ReactNode, Suspense, useEffect, useSyncExternalStore } from 'react';
+import { digits } from '../domain/format';
+import { brandName, getBrand, onBrand } from '../lib/brand';
+import { setLang, t } from '../lib/i18n';
+import { can, useApp } from '../lib/store';
+import { startSync, sync } from '../lib/sync';
+import { go, Toasts, useLang, usePath, Wait } from '../ui/kit';
+import { Gate } from './Gate';
+import { Pos } from './Pos';
+
+const Today = lazy(() => import('./Today').then((m) => ({ default: m.Today })));
+const Bills = lazy(() => import('./Bills').then((m) => ({ default: m.Bills })));
+const Due = lazy(() => import('./Due').then((m) => ({ default: m.Due })));
+const Goods = lazy(() => import('./Goods').then((m) => ({ default: m.Goods })));
+const Stock = lazy(() => import('./Stock').then((m) => ({ default: m.Stock })));
+const Buy = lazy(() => import('./Buy').then((m) => ({ default: m.Buy })));
+const Cash = lazy(() => import('./Cash').then((m) => ({ default: m.Cash })));
+const Report = lazy(() => import('./Report').then((m) => ({ default: m.Report })));
+const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
+
+interface Place { path: string; name: string; icon: typeof Package; needs?: string; draw: (rest: string[]) => ReactNode }
+const places = (): Place[] => [
+    { path: 'today', name: t('আজ', 'Today'), icon: HouseLine, needs: 'reports', draw: () => <Today /> },
+    { path: 'pos', name: t('বিক্রি', 'Sell'), icon: CashRegister, needs: 'sell', draw: () => <Pos /> },
+    { path: 'bills', name: t('বিল', 'Bills'), icon: Receipt, needs: 'sell', draw: (r) => <Bills id={r[0]} /> },
+    { path: 'due', name: t('বাকির খাতা', 'Due book'), icon: BookOpenText, needs: 'customers', draw: (r) => <Due uuid={r[0]} /> },
+    { path: 'goods', name: t('মালপত্র', 'Goods'), icon: Package, draw: (r) => <Goods id={r[0]} /> },
+    { path: 'stock', name: t('স্টক', 'Stock'), icon: Warning, needs: 'stock', draw: (r) => <Stock tab={r[0]} /> },
+    { path: 'buy', name: t('মাল তুলুন', 'Stock in'), icon: ShoppingBagOpen, needs: 'purchase', draw: () => <Buy /> },
+    { path: 'cash', name: t('ক্যাশ', 'Cash'), icon: Vault, needs: 'cash', draw: () => <Cash /> },
+    { path: 'report', name: t('হিসাব', 'Reports'), icon: ChartBar, needs: 'reports', draw: () => <Report /> },
+    { path: 'settings', name: t('সেটিংস', 'Settings'), icon: Storefront, draw: (r) => <Settings tab={r[0]} /> },
+];
+
+export function App() {
+    const lang = useLang();
+    const token = useApp((s) => s.token);
+    useSyncExternalStore(onBrand, getBrand);
+    return <><div style={{ height: '100%' }} key={lang}>{token ? <Shop /> : <Gate />}</div><Toasts /></>;
+}
+
+function Shop() {
+    const path = usePath();
+    const me = useApp((s) => s.me)!;
+    useEffect(startSync, []);
+    const all = places().filter((p) => !p.needs || can(p.needs));
+    const home = can('reports') ? 'today' : 'pos';
+    const here = all.find((p) => p.path === path[0]);
+    useEffect(() => { if (!here && path[0] !== 'more') go(home); });
+    const phone = [
+        ['pos', t('বিক্রি', 'Sell'), CashRegister], ['due', t('বাকি', 'Due'), BookOpenText], can('stock') ? ['stock', t('স্টক', 'Stock'), Package] : ['goods', t('স্টক', 'Stock'), Package],
+        can('reports') ? ['today', t('রিপোর্ট', 'Report'), ChartBar] : ['bills', t('বিল', 'Bills'), Receipt], ['more', t('আরও', 'More'), DotsThree],
+    ] as [string, string, typeof Package][];
+    const onPhone = phone.some((p) => p[0] === path[0]) ? path[0] : 'more';
+    return <div className="frame">
+        <header className="bar">
+            <a className="logo no-phone" href={'#/' + home}><img src={getBrand()?.logo_dark} alt={brandName()} /></a>
+            <span className="title only-phone cut">{here?.name ?? t('আরও', 'More')}</span>
+            <nav aria-label={t('মেনু', 'Menu')}>{all.map((p) => <a key={p.path} href={'#/' + p.path} aria-current={p === here ? 'page' : undefined}>{p.name}</a>)}</nav>
+            <SyncState />
+            <a className="state no-phone" href="#/settings/me" title={me.user.name} style={{ textDecoration: 'none' }}><UserCircle size={22} /><span className="cut" style={{ maxWidth: 110 }}>{me.user.name}</span></a>
+        </header>
+        <Strip />
+        <main className="page" key={here?.path ?? 'more'}><Suspense fallback={<Wait />}>{here ? here.draw(path.slice(1)) : <More places={all} />}</Suspense></main>
+        <nav className="tabs" aria-label={t('মেনু', 'Menu')}>{phone.map(([to, name, Icon]) => <a key={to} href={'#/' + to} aria-current={onPhone === to ? 'page' : undefined}><Icon size={25} weight={onPhone === to ? 'fill' : 'regular'} />{name}</a>)}</nav>
+    </div>;
+}
+
+function SyncState() {
+    const online = useApp((s) => s.online);
+    const syncing = useApp((s) => s.syncing);
+    const waiting = useApp((s) => s.sales.filter((x) => x.status === 'waiting').length);
+    const Icon = !online ? CloudSlash : syncing && waiting ? ArrowsClockwise : CloudCheck;
+    const text = !online ? (waiting ? t(`অফলাইন · ${digits(waiting)}টি বিল জমা`, `Offline · ${waiting} bills kept`) : t('অফলাইন', 'Offline')) : waiting ? t(`${digits(waiting)}টি বিল যাচ্ছে`, `Sending ${waiting}`) : t('সব জমা আছে', 'All saved');
+    return <button type="button" className="state" onClick={() => void sync()} title={t('এখনই মিলিয়ে নিন', 'Sync now')}><Icon size={20} className={syncing && waiting ? 'spin' : ''} />{text}</button>;
+}
+
+/** One line under the bar, only when something needs a person. */
+function Strip() {
+    const shop = useApp((s) => s.me!.shop);
+    const stuck = useApp((s) => s.sales.filter((x) => x.status === 'rejected').length);
+    if (stuck) return <div className="strip bad row"><span className="grow">{t(`${digits(stuck)}টি বিল জমা হয়নি, দেখা দরকার।`, `${stuck} bills were not accepted and need a look.`)}</span><a href="#/bills/stuck" style={{ color: 'inherit' }}>{t('দেখুন', 'Look')}</a></div>;
+    if (!shop.writable || (shop.access_until && new Date(shop.access_until).getTime() < Date.now())) return <div className="strip bad">{t('প্যাকেজের মেয়াদ শেষ। পুরোনো হিসাব দেখা যাবে, নতুন বিল হবে না।', 'The package has ended. You can read everything, but not make new bills.')}</div>;
+    const days = shop.access_until ? Math.ceil((new Date(shop.access_until).getTime() - Date.now()) / 864e5) : 99;
+    if (days <= 5 && can('settings')) return <div className="strip">{t(`প্যাকেজের মেয়াদ আর ${digits(days)} দিন আছে।`, `The package ends in ${days} days.`)}</div>;
+    return null;
+}
+
+function More({ places: all }: { places: Place[] }) {
+    const me = useApp((s) => s.me)!;
+    const lang = useLang();
+    return <div className="sheet-page">
+        <div><h1>{me.shop.name}</h1><p className="soft">{me.user.name}</p></div>
+        <div className="quick">{all.filter((p) => !['pos', 'due'].includes(p.path)).map((p) => <a key={p.path} href={'#/' + p.path}><p.icon size={26} />{p.name}</a>)}</div>
+        <button type="button" className="btn" onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}>{lang === 'bn' ? 'English' : 'বাংলা'}</button>
+    </div>;
+}

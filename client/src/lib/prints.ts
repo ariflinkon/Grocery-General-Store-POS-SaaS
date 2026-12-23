@@ -1,0 +1,55 @@
+import JsBarcode from 'jsbarcode';
+import { dateOf, digits, qtyOf, taka, todayYmd, when } from '../domain/format';
+import { getLang, t } from './i18n';
+import { esc, printPage } from './printer';
+import { METHOD } from './receipt';
+import type { Product, Receipt, ShopInfo, Unit } from './types';
+
+/** An in-store EAN-13 (they begin with 2). It must not begin like the labels of the shop's scale. */
+export function ownBarcode(scalePrefix: string): string {
+    const n = crypto.getRandomValues(new Uint32Array(2));
+    const body = (scalePrefix === '29' ? '28' : '29') + String(n[0] % 100000).padStart(5, '0') + String(n[1] % 100000).padStart(5, '0');
+    const sum = [...body].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+    return body + ((10 - (sum % 10)) % 10);
+}
+
+const bars = (code: string) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    JsBarcode(svg, code, { format: /^\d{13}$/.test(code) && ownCheck(code) ? 'EAN13' : 'CODE128', height: 34, width: 1.6, fontSize: 13, margin: 0, textMargin: 1, flat: true });
+    svg.setAttribute('viewBox', `0 0 ${svg.getAttribute('width')!.replace('px', '')} ${svg.getAttribute('height')!.replace('px', '')}`);
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    return svg.outerHTML;
+};
+const ownCheck = (d: string) => (10 - ([...d.slice(0, 12)].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0) % 10)) % 10 === Number(d[12]);
+
+export type Sheet = 'a4' | 'roll';
+export function printLabels(shop: string, p: Product, u: Unit, count: number, sheet: Sheet) {
+    const one = `<div class="l"><small>${esc(shop)}</small><b>${esc(p.name_bn)}</b>${bars(u.barcodes[0])}<strong>${u.retail ? esc(taka(u.retail)) : ''}${u.retail && u.name_bn !== 'পিস' ? ` <small>/ ${esc(u.name_bn)}</small>` : ''}</strong></div>`;
+    const css = '.l{box-sizing:border-box;overflow:hidden;text-align:center;line-height:1.15;color:#000;display:flex;flex-direction:column;align-items:center;justify-content:center}.l small{font-size:6.5pt}.l b{font-size:8pt;max-height:2.3em;overflow:hidden}.l strong{font-size:9.5pt}.l strong small{font-weight:400}.l svg{width:30mm;height:8.5mm}'
+        + (sheet === 'a4' ? '@page{size:A4;margin:10.7mm 4.7mm}body{display:grid!important;grid-template-columns:repeat(5,38.1mm);column-gap:2.5mm;align-content:start}.l{height:21.2mm;width:38.1mm;padding:1mm;break-inside:avoid}' : '@page{size:38mm 25mm;margin:0}.l{height:25mm;width:38mm;padding:1mm;break-after:page}');
+    return printPage(one.repeat(count), css);
+}
+
+/** The price list a shop must show, on one or more A4 pages in large letters. */
+export function printPriceList(shop: ShopInfo, products: Product[]) {
+    const main = (p: Product) => p.units.find((u) => u.is_default) ?? p.units[0];
+    const cats = [...new Set(products.map((p) => p.category ?? t('অন্যান্য', 'Other')))].sort((a, b) => a.localeCompare(b, 'bn'));
+    const body = cats.map((c) => `<tbody><tr class="c"><td colspan="3">${esc(c)}</td></tr>${products.filter((p) => (p.category ?? t('অন্যান্য', 'Other')) === c).sort((a, b) => a.name_bn.localeCompare(b.name_bn, 'bn')).map((p) => `<tr><td>${esc(t(p.name_bn, p.name_en ?? p.name_bn))}</td><td>${esc(t(main(p).name_bn, main(p).name_en))}</td><td class="n">${esc(taka(main(p).retail!))}</td></tr>`).join('')}</tbody>`).join('');
+    return printPage(`<h1>${esc(shop.name)}</h1><p>${esc(t('আজকের মূল্যতালিকা', 'Price list'))} · ${esc(dateOf(todayYmd()))}</p><table>${body}</table>`,
+        '@page{size:A4;margin:14mm}body{color:#000;background:#fff}h1{font-size:26pt;text-align:center;margin:0}p{text-align:center;font-size:14pt;margin:0 0 6mm}table{width:100%;border-collapse:collapse;font-size:15pt}td{padding:1.4mm 2mm;border-bottom:.3mm solid #999}.c td{font-weight:700;border-bottom:.6mm solid #000;padding-top:4mm}.n{text-align:right;font-weight:700;white-space:nowrap}tr{break-inside:avoid}');
+}
+
+/** The same bill as an invoice on office paper. */
+export function printInvoice(r: Receipt, size: 'A4' | 'A5', footer: string | null, note?: string) {
+    const lang = getLang();
+    const row = (a: string, b: string, strong = false) => `<tr class="${strong ? 's' : ''}"><td colspan="4">${esc(a)}</td><td class="n">${esc(b)}</td></tr>`;
+    const items = r.items.map((i, n) => `<tr><td>${digits(n + 1)}</td><td>${esc(t(i.name_bn, i.name_en || i.name_bn))}${i.discount ? `<br><small>${esc(t('ছাড়', 'Discount'))} ${esc(taka(i.discount))}</small>` : ''}</td><td class="n">${esc(qtyOf(i))}</td><td class="n">${esc(taka(i.unit_price, lang, false))}<small>/${esc(t(i.unit_bn, i.unit_en))}</small></td><td class="n">${esc(taka(i.total, lang, false))}</td></tr>`).join('');
+    const phone = (p: string) => digits(p.replace(/^880/, '0'));
+    return printPage(`<header>${r.shop.logo ? `<img src="${esc(r.shop.logo)}">` : ''}<div><h1>${esc(r.shop.name)}</h1><p>${esc([r.shop.address, r.shop.phone && phone(r.shop.phone)].filter(Boolean).join(' · '))}</p></div><div class="m"><b>${esc(t('বিল', 'Invoice'))} ${esc(r.memo_no)}</b><br>${esc(when(r.sold_at))}${note ? `<br><b>${esc(note)}</b>` : ''}</div></header>
+        ${r.customer ? `<p class="to">${esc(t('ক্রেতা:', 'To:'))} <b>${esc(r.customer.name)}</b> ${r.customer.phone ? esc(phone(r.customer.phone)) : ''}</p>` : ''}
+        <table><thead><tr><th>${esc(t('নং', 'No'))}</th><th>${esc(t('বিবরণ', 'Item'))}</th><th class="n">${esc(t('পরিমাণ', 'Quantity'))}</th><th class="n">${esc(t('দর', 'Price'))}</th><th class="n">${esc(t('টাকা', 'Amount'))}</th></tr></thead><tbody>${items}</tbody>
+        <tfoot>${r.discount || r.rounding ? row(t('মালের দাম', 'Subtotal'), taka(r.subtotal)) : ''}${r.discount ? row(t('ছাড়', 'Discount'), taka(-r.discount)) : ''}${r.rounding ? row(t('রাউন্ডিং', 'Rounding'), taka(r.rounding)) : ''}${row(t('মোট', 'Total'), taka(r.total), true)}${r.payments.filter((p) => p.amount).map((p) => row(t(...METHOD[p.method]), taka(p.amount))).join('')}</tfoot></table>
+        <footer><span>${esc(footer || t('ধন্যবাদ, আবার আসবেন', 'Thank you, come again'))}</span><span class="sign">${esc(t('বিক্রেতার স্বাক্ষর', 'Signature'))}</span></footer>`,
+    `@page{size:${size};margin:${size === 'A5' ? 9 : 15}mm}body{font-size:${size === 'A5' ? 9.5 : 11.5}pt;color:#000;background:#fff}header{display:flex;gap:5mm;align-items:center;border-bottom:.6mm solid #000;padding-bottom:3mm}header img{max-height:18mm;max-width:36mm}header div:nth-last-child(2){flex:1}h1{font-size:1.8em;margin:0}p{margin:0}.m{text-align:right}.to{margin:4mm 0}table{width:100%;border-collapse:collapse;margin-top:4mm}th{text-align:left;border-bottom:.4mm solid #000;padding:1.5mm}td{padding:1.5mm;border-bottom:.2mm solid #bbb;vertical-align:top}.n{text-align:right;white-space:nowrap}tfoot td{border:0;text-align:right;padding-block:.8mm}.s td{font-size:1.5em;font-weight:700}tr{break-inside:avoid}thead{display:table-header-group}footer{display:flex;justify-content:space-between;margin-top:16mm}.sign{border-top:.2mm solid #000;padding:1mm 6mm 0}`);
+}

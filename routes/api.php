@@ -15,14 +15,14 @@ use Illuminate\Support\Facades\Route;
 Route::get('branding', [SiteController::class, 'branding']);
 
 Route::prefix('auth')->group(function () {
-    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:8,1,login');
-    Route::post('register', [AuthController::class, 'register'])->middleware('throttle:5,1,register');
-    Route::post('handoff', [AuthController::class, 'handoff'])->middleware('throttle:10,1,handoff');
-    Route::post('forgot', [AuthController::class, 'forgot'])->middleware('throttle:5,1,forgot');
-    Route::post('reset', [AuthController::class, 'reset'])->middleware('throttle:8,1,reset');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:sign-in');
+    Route::post('register', [AuthController::class, 'register'])->middleware('throttle:20,1,register');
+    Route::post('handoff', [AuthController::class, 'handoff'])->middleware('throttle:60,1,handoff');
+    Route::post('forgot', [AuthController::class, 'forgot'])->middleware('throttle:sign-in');
+    Route::post('reset', [AuthController::class, 'reset'])->middleware('throttle:sign-in');
 });
 
-Route::middleware([EnterShop::class, 'throttle:600,1'])->group(function () {
+Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
     Route::get('me', [AuthController::class, 'me']);
     Route::post('auth/logout', [AuthController::class, 'logout']);
     Route::get('dashboard', [MoneyController::class, 'dashboard']);
@@ -85,7 +85,7 @@ Route::middleware([EnterShop::class, 'throttle:600,1'])->group(function () {
 });
 
 Route::prefix('admin')->group(function () {
-    Route::post('login', [AdminController::class, 'login'])->middleware('throttle:5,1,admin-login');
+    Route::post('login', [AdminController::class, 'login'])->middleware('throttle:sign-in');
     Route::middleware(AdminOnly::class)->group(function () {
         Route::post('logout', [AdminController::class, 'logout']);
         Route::get('branding', [AdminController::class, 'branding']);

@@ -8,6 +8,7 @@ use App\Models\Sale;
 use App\Models\Shop;
 use App\Services\Brand;
 use App\Services\Geckox;
+use App\Support\Show;
 use App\Support\Tenant;
 
 class SiteController extends Controller
@@ -50,6 +51,6 @@ class SiteController extends Controller
 
     private function page(Brand $brand): array
     {
-        return ['brand' => $brand->current(), 'tokens' => Brand::tokens()];
+        return ['brand' => $brand->current(), 'tokens' => Brand::tokens(), 'show' => new Show(request('lang') !== 'en'), 'on' => Brand::lettersOn(...)];
     }
 }

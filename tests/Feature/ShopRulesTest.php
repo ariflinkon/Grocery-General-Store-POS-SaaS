@@ -244,4 +244,15 @@ class ShopRulesTest extends TestCase
         $this->as($s['owner'])->postJson("/api/v1/sales/$id/link", ['revoked' => true])->assertOk();
         $this->get('/r/'.$bill['public_token'])->assertNotFound();
     }
+
+    public function test_wrong_passwords_are_slowed_down_for_that_person_only(): void
+    {
+        $this->shop();
+        $try = fn (string $login, string $password) => $this->postJson('/api/v1/auth/login', ['login' => $login, 'password' => $password, 'device' => ['uuid' => (string) Str::uuid(), 'platform' => 'web']]);
+        foreach (range(1, 8) as $_) {
+            $try('01710000001', 'wrong-pass');
+        }
+        $try('01710000001', 'secret-pass')->assertStatus(429);
+        $try('01810000002', 'secret-pass')->assertOk();   // a colleague behind the same internet line
+    }
 }

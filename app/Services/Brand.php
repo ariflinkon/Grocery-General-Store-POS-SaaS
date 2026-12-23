@@ -51,4 +51,23 @@ class Brand
         return $row?->only(['name_bn', 'name_en', 'logo_light', 'logo_dark', 'icon', 'primary', 'accent'])
             ?? ['logo_light' => null, 'logo_dark' => null, 'icon' => null] + collect($this->describe(null))->only(['name_bn', 'name_en', 'primary', 'accent'])->all();
     }
+
+    /** Dark or light letters, whichever reads better on a colour (WCAG contrast), as in client/src/lib/brand.ts. */
+    public static function lettersOn(string $hex): string
+    {
+        $ink = self::tokens()['color']['ink'];
+
+        return 1.05 / (self::luminance($hex) + 0.05) >= (self::luminance($hex) + 0.05) / (self::luminance($ink) + 0.05) ? '#ffffff' : $ink;
+    }
+
+    private static function luminance(string $hex): float
+    {
+        $part = function (int $at) use ($hex) {
+            $c = hexdec(substr($hex, $at, 2)) / 255;
+
+            return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        };
+
+        return 0.2126 * $part(1) + 0.7152 * $part(3) + 0.0722 * $part(5);
+    }
 }
