@@ -36,6 +36,14 @@ class Uploads
         return $path;
     }
 
+    /** The same small readable picture without keeping it. */
+    public function jpeg(UploadedFile $file): string
+    {
+        return $this->draw((string) file_get_contents($file->getRealPath()), self::PAPER_SIDE, function ($image) {
+            imagejpeg($image, null, 80);
+        });
+    }
+
     public function svg(string $raw): string
     {
         $cleaner = new Sanitizer;

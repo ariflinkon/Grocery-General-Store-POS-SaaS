@@ -58,6 +58,7 @@ class Channels
         }
         DB::transaction(function () use ($admin, $product, $channel, $enabled) {
             ChannelSwitch::query()->updateOrCreate(['product_code' => $product, 'channel' => $channel], ['enabled' => $enabled]);
+            $enabled || app(AutoMessages::class)->dropWaiting($channel);
             ChannelSwitchLog::create(['admin_id' => $admin->id, 'product_code' => $product, 'channel' => $channel, 'enabled' => $enabled]);
         });
     }

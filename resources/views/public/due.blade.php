@@ -18,4 +18,5 @@ body{padding:24px 14px}.paper{max-width:560px;margin:0 auto;background:var(--kha
 @foreach($month['entries'] as $e)<div class="e"><span>{{ $show->day(\Illuminate\Support\Carbon::parse($e['at'])) }}</span><span>{{ $show->t(...($names[$e['type']] ?? [$e['type'], $e['type']])) }} {{ $e['memo_no'] }}@foreach($e['items'] as $i)<small>{{ $show->t($i['name_bn'], $i['name_en']) }} {{ $show->qty((object) $i) }}, {{ $show->taka($i['total']) }}</small>@endforeach</span><b>{{ $show->taka($e['amount']) }}</b></div>@endforeach
 @if(! $month['entries'])<div class="m soft">{{ $show->t('এই মাসে কোনো লেনদেন নেই।', 'Nothing in this month.') }}</div>@endif
 <div class="sum pair"><span>{{ $show->t('মাস শেষে', 'At the end of the month') }}</span><b>{{ $show->taka($month['closing']) }}</b></div></main>
+@include("public.wants")
 @endsection

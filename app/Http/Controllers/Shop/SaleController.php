@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Sale;
 use App\Models\ShareEvent;
 use App\Models\User;
+use App\Services\AutoMessages;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -35,12 +36,12 @@ class SaleController extends Controller
     ];
 
     /** Bills of a device, one by one: a bad one does not hold up the others. */
-    public function sync(Request $request, Sales $sales)
+    public function sync(Request $request, Sales $sales, AutoMessages $messages)
     {
         $request->validate(['sales' => 'required|array|list|max:50']);
         $people = User::query()->where('shop_id', Tenant::id())->get()->keyBy('id');
 
-        return ['results' => array_map(function ($raw) use ($sales, $people) {
+        return ['results' => array_map(function ($raw) use ($sales, $messages, $people) {
             $uuid = is_array($raw) && is_string($raw['uuid'] ?? null) ? $raw['uuid'] : null;
             try {
                 $check = Validator::make((array) $raw, self::RULES);
@@ -50,6 +51,7 @@ class SaleController extends Controller
                 $data = $this->typed($check->validated());
                 $seller = $people[$data['seller_id']] ?? throw new DomainError('seller_unknown', 'বিক্রেতা এই দোকানের নয়।', 'The seller is not of this shop.', 403);
                 $done = $sales->record($data, Tenant::device(), $seller);
+                $done['duplicate'] || $messages->afterSale($done['sale']);
 
                 return ['uuid' => $uuid, 'status' => $done['duplicate'] ? 'duplicate' : 'stored', 'id' => $done['sale']->id, 'flags' => $done['sale']->flags ?? []];
             } catch (DomainError $e) {

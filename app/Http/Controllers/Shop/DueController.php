@@ -18,6 +18,7 @@ use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Models\StandingList;
 use App\Models\Supplier;
+use App\Services\AutoMessages;
 use App\Support\Audit;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
@@ -47,10 +48,10 @@ class DueController extends Controller
 
     public function save(Request $request)
     {
-        $data = $request->validate(self::CUSTOMER + ['tier' => 'in:retail,wholesale', 'due_date' => 'nullable|date_format:Y-m-d', 'credit_limit' => 'nullable|integer|min:0|max:100000000000']);
+        $data = $request->validate(self::CUSTOMER + ['tier' => 'in:retail,wholesale', 'due_date' => 'nullable|date_format:Y-m-d', 'credit_limit' => 'nullable|integer|min:0|max:100000000000', 'email' => 'nullable|email|max:190', 'no_messages' => 'boolean']);
         // Only the owner and managers decide how much credit somebody gets, and at which price they buy.
         if (! Tenant::user()->allows('approve')) {
-            unset($data['credit_limit'], $data['tier']);
+            unset($data['credit_limit'], $data['tier'], $data['email'], $data['no_messages']);
         }
 
         return $this->show($this->store($data));
@@ -236,7 +237,9 @@ class DueController extends Controller
 
     private function show(Customer $c): array
     {
-        return ['customer' => Present::customer($c->refresh(), $this->dues->owed($c->id))];
+        $open = Tenant::user()->allows('approve') && app(AutoMessages::class)->open(Tenant::shop()) !== [];
+
+        return ['customer' => Present::customer($c->refresh(), $this->dues->owed($c->id)) + ($open ? ['email' => $c->email, 'no_messages' => $c->no_messages] : [])];
     }
 
     private function address(Customer $c): ?string

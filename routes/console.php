@@ -3,6 +3,8 @@
 use App\Domain\Reports;
 use App\Models\Admin;
 use App\Models\Shop;
+use App\Services\AutoMessages;
+use App\Services\Backup;
 use App\Services\Geckox;
 use App\Services\Notices;
 use App\Support\Show;
@@ -40,28 +42,47 @@ Artisan::command('ledger:verify', function () {
 })->purpose('Compare the kept stock numbers with the ledger');
 
 // The evening message. The hour is the shop's own choice, so this looks once an hour; a day is never told twice.
-Artisan::command('pos:summaries {--hour= : as if it were this hour in Dhaka}', function (Notices $notices, Reports $reports) {
+Artisan::command('pos:summaries {--hour= : as if it were this hour in Dhaka}', function (Notices $notices, Reports $reports, AutoMessages $messages) {
     $now = now('Asia/Dhaka');
     $hour = (int) ($this->option('hour') ?? $now->hour);
-    Shop::query()->with('plan')->where('access_until', '>', now())->where('status', '!=', 'suspended')->lazyById()->filter(fn (Shop $s) => (int) $s->setting('summary_hour') === $hour)->each(function (Shop $shop) use ($now, $notices, $reports) {
+    Shop::query()->with('plan')->where('access_until', '>', now())->where('status', '!=', 'suspended')->lazyById()->filter(fn (Shop $s) => (int) $s->setting('summary_hour') === $hour)->each(function (Shop $shop) use ($now, $notices, $reports, $messages) {
         $owner = $shop->users()->where(['role' => 'owner', 'active' => true])->first();
-        $owner && Tenant::run($shop, $owner, function () use ($shop, $now, $notices, $reports) {
+        $owner && Tenant::run($shop, $owner, function () use ($shop, $now, $notices, $reports, $messages) {
             $d = $reports->summary($now);
             if ($d['bills'] === 0 && $d['due_received'] === 0) {
                 return;
             }
-            $notices->tell($shop, 'summary', Show::pair(fn (Show $s) => $s->t('আজকের হিসাব: বিক্রি ', 'Today: sold ').$s->taka($d['net'])),
-                Show::pair(fn (Show $s) => $s->digits($d['bills']).$s->t('টি বিল', ' bills').', '.$s->t($d['profit'] < 0 ? 'ক্ষতি ' : 'লাভ ', $d['profit'] < 0 ? 'loss ' : 'profit ').$s->taka(abs($d['profit'])).'. '
-                    .$s->t('বাকি দিলেন ', 'Due given ').$s->taka($d['due_given']).$s->t(', আদায় ', ', received ').$s->taka($d['due_received']).'. '
-                    .match (true) {
-                        $d['cash_gap'] === null => $s->t('ক্যাশ এখনো বন্ধ করা হয়নি।', 'The cash is not closed yet.'),
-                        $d['cash_gap'] === 0 => $s->t('ক্যাশ মিলেছে।', 'The cash is right.'),
-                        default => $s->t('ক্যাশে ', 'Cash ').$s->taka(abs($d['cash_gap'])).($d['cash_gap'] < 0 ? $s->t(' কম।', ' short.') : $s->t(' বেশি।', ' over.')),
-                    }), 'report', 'summary:'.$now->toDateString());
+            $body = Show::pair(fn (Show $s) => $s->digits($d['bills']).$s->t('টি বিল', ' bills').', '.$s->t($d['profit'] < 0 ? 'ক্ষতি ' : 'লাভ ', $d['profit'] < 0 ? 'loss ' : 'profit ').$s->taka(abs($d['profit'])).'. '
+                .$s->t('বাকি দিলেন ', 'Due given ').$s->taka($d['due_given']).$s->t(', আদায় ', ', received ').$s->taka($d['due_received']).'. '
+                .match (true) {
+                    $d['cash_gap'] === null => $s->t('ক্যাশ এখনো বন্ধ করা হয়নি।', 'The cash is not closed yet.'),
+                    $d['cash_gap'] === 0 => $s->t('ক্যাশ মিলেছে।', 'The cash is right.'),
+                    default => $s->t('ক্যাশে ', 'Cash ').$s->taka(abs($d['cash_gap'])).($d['cash_gap'] < 0 ? $s->t(' কম।', ' short.') : $s->t(' বেশি।', ' over.')),
+                });
+            $notices->tell($shop, 'summary', Show::pair(fn (Show $s) => $s->t('আজকের হিসাব: বিক্রি ', 'Today: sold ').$s->taka($d['net'])), $body, 'report', 'summary:'.$now->toDateString());
+            $messages->summary($shop, (new Show)->t('বিক্রি ', '').(new Show)->taka($d['net']).', '.$body[0], $now->toDateString());
         });
     });
 })->purpose('Tell owners about their day');
 
+Artisan::command('pos:messages', fn (AutoMessages $messages) => $this->info($messages->work().' sent.'))->purpose('Send the automatic messages that are due');
+Artisan::command('pos:plan-messages', fn (AutoMessages $messages) => $messages->plan(now('Asia/Dhaka')))->purpose('Write the reminders and monthly bills of this hour');
+
+Artisan::command('pos:backup', function (Backup $backup) {
+    $made = $backup->make();
+    $this->info("{$made['rows']} rows in {$made['file']}");
+})->purpose('Save the whole database into one file; the last 14 are kept');
+
+Artisan::command('pos:restore {file}', function (Backup $backup, string $file) {
+    if (! $this->confirm('Everything in the database is replaced by this backup. Go on?')) {
+        return 1;
+    }
+    $this->info($backup->restore($file).' rows are back.');
+})->purpose('Put a backup back');
+
+Schedule::command('pos:messages')->everyMinute()->withoutOverlapping(10);
+Schedule::command('pos:plan-messages')->hourlyAt(2);
+Schedule::command('pos:backup')->dailyAt('20:30');   // 2:30 at night in Dhaka
 Schedule::command('pos:summaries')->hourlyAt(5);
 Schedule::command('geckox:refresh')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('ledger:verify')->dailyAt('21:30');

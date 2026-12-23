@@ -1,10 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\MessagingController;
 use App\Http\Controllers\PublicApi\SiteController;
+use App\Http\Controllers\Shop\AiController;
 use App\Http\Controllers\Shop\AuthController;
 use App\Http\Controllers\Shop\DueController;
+use App\Http\Controllers\Shop\ExportController;
 use App\Http\Controllers\Shop\GrowthController;
+use App\Http\Controllers\Shop\MessageController;
 use App\Http\Controllers\Shop\MoneyController;
 use App\Http\Controllers\Shop\NoticeController;
 use App\Http\Controllers\Shop\ProductController;
@@ -16,6 +20,7 @@ use App\Http\Controllers\Shop\SupplyController;
 use App\Http\Controllers\Shop\TeamController;
 use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\EnterShop;
+use App\Services\Channels;
 use Illuminate\Support\Facades\Route;
 
 Route::get('branding', [SiteController::class, 'branding']);
@@ -143,6 +148,16 @@ Route::middleware(['throttle:shop', EnterShop::class])->group(function () {
         Route::post('team/{id}/pay', [TeamController::class, 'pay'])->whereNumber('id');
     });
 
+    // Both answer 404 for as long as the administrator has not opened them (MessageController, AiController).
+    Route::middleware('allow:approve')->group(function () {
+        Route::get('messages', [MessageController::class, 'index']);
+        Route::post('messages', [MessageController::class, 'send']);
+        Route::put('messages/rules', [MessageController::class, 'rules'])->middleware('allow:settings');
+    });
+    Route::post('ai/ask', [AiController::class, 'ask'])->middleware(['allow:reports', 'throttle:10,1,ai']);
+    Route::post('ai/paper', [AiController::class, 'paper'])->middleware(['allow:purchase', 'throttle:10,1,ai']);
+    Route::get('export/{kind}', ExportController::class)->whereIn('kind', ExportController::KINDS)->middleware('allow:settings');
+
     Route::middleware('allow:settings')->group(function () {
         Route::get('notices', [NoticeController::class, 'index']);
         Route::post('notices/seen', [NoticeController::class, 'seen']);
@@ -178,6 +193,18 @@ Route::prefix('admin')->group(function () {
         Route::put('plans/{id}', [AdminController::class, 'savePlan'])->whereNumber('id');
         Route::get('shops', [AdminController::class, 'shops']);
         Route::put('shops/{id}', [AdminController::class, 'saveShop'])->whereNumber('id');
+        Route::get('messaging', [MessagingController::class, 'index']);
+        Route::put('messaging/text', [MessagingController::class, 'text']);
+        Route::put('messaging/limit', [MessagingController::class, 'limit']);
+        Route::get('messaging/usage', [MessagingController::class, 'usage']);
+        Route::whereIn('channel', Channels::AUTO)->group(function () {
+            Route::put('messaging/{channel}', [MessagingController::class, 'save']);
+            Route::post('messaging/{channel}/test', [MessagingController::class, 'test'])->middleware('throttle:10,1,provider-test');
+            Route::delete('messaging/{channel}', [MessagingController::class, 'drop']);
+        });
+        Route::get('services', [MessagingController::class, 'services']);
+        Route::put('services/ai', [MessagingController::class, 'saveAi']);
+        Route::put('services/firebase', [MessagingController::class, 'saveFirebase']);
         Route::get('system', [AdminController::class, 'system']);
     });
 });

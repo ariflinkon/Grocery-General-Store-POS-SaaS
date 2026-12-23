@@ -1,0 +1,3 @@
+@if($wants !== null)<form method="post" action="{{ url()->current() }}/messages" style="text-align:center;padding:14px 20px">@csrf<input type="hidden" name="want" value="{{ $wants ? 0 : 1 }}">
+<span class="soft">{{ $wants ? $show->t('এই দোকান আপনাকে মেসেজ পাঠাতে পারে।', 'This shop may send you messages.') : $show->t('এই দোকান আপনাকে আর মেসেজ পাঠাবে না।', 'This shop no longer sends you messages.') }}</span>
+<button style="background:none;border:0;font:inherit;text-decoration:underline;padding:8px;cursor:pointer;color:inherit">{{ $wants ? $show->t('মেসেজ চাই না', 'I do not want them') : $show->t('আবার চাই', 'I want them again') }}</button></form>@endif

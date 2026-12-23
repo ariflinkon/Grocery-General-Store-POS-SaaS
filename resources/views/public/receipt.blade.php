@@ -17,4 +17,5 @@ body{padding:24px 14px}.paper{max-width:430px;margin:0 auto;background:var(--sur
 @foreach($sale->payments as $p)@if($p->amount)<div @class(['pair', 'due' => $p->method === 'due'])><span>{{ $show->t(...App\Support\Show::METHODS[$p->method]) }}</span><span>{{ $show->taka($p->amount) }}</span></div>@endif @endforeach
 @if($back = (int) $sale->returns->sum('amount'))<div class="pair"><span>{{ $show->t('পরে মাল ফেরত', 'Returned later') }}</span><span>{{ $show->taka($back) }}</span></div>@endif
 <p class="mid" style="margin-top:18px">{{ $shop->setting('receipt_footer') ?: $show->t('ধন্যবাদ, আবার আসবেন', 'Thank you, come again') }}</p></main>
+@include("public.wants")
 @endsection

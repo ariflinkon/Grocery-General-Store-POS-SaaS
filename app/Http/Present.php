@@ -12,6 +12,8 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\Ai;
+use App\Services\AutoMessages;
 use App\Services\Channels;
 use App\Support\Tenant;
 use Illuminate\Support\Collection;
@@ -28,8 +30,17 @@ class Present
             'user' => self::person($user) + ['abilities' => $user->abilities()],
             'shop' => self::shop($shop),
             'share' => app(Channels::class)->shareOn(),
+            ...self::extras($user, $shop),
             'branch' => ['id' => Tenant::branchId(), 'name' => Branch::query()->find(Tenant::branchId())->name, 'count' => Branch::query()->count()],
         ];
+    }
+
+    /** Only what is open to this shop. What is off leaves no trace in the answer. */
+    private static function extras(User $user, Shop $shop): array
+    {
+        $open = $user->allows('approve') ? app(AutoMessages::class)->open($shop) : [];
+
+        return ($open === [] ? [] : ['messages' => $open]) + ($user->allows('reports') && app(Ai::class)->on() ? ['ai' => true] : []);
     }
 
     public static function person(User $u): array

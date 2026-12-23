@@ -8,10 +8,12 @@ use App\Models\Customer;
 use App\Models\Plan;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Services\AutoMessages;
 use App\Services\Brand;
 use App\Services\Geckox;
 use App\Support\Show;
 use App\Support\Tenant;
+use Illuminate\Http\Request;
 
 class SiteController extends Controller
 {
@@ -32,9 +34,9 @@ class SiteController extends Controller
         $found = Sale::query()->withoutGlobalScope('shop')->where('public_token', $token)->where('link_revoked', false)->first(['id', 'shop_id']);
         abort_if($found === null, 404);
         $shop = Shop::query()->findOrFail($found->shop_id);
-        $sale = Tenant::run($shop, null, fn () => Sale::query()->with(['items', 'payments', 'returns'])->findOrFail($found->id));
+        $sale = Tenant::run($shop, null, fn () => Sale::query()->with(['items', 'payments', 'returns', 'customer'])->findOrFail($found->id));
 
-        return response()->view('public.receipt', $this->page($brand) + ['shop' => $shop, 'sale' => $sale])->withHeaders(self::PRIVATE);
+        return response()->view('public.receipt', $this->page($brand) + ['shop' => $shop, 'sale' => $sale, 'wants' => $this->wants($shop, $sale->customer)])->withHeaders(self::PRIVATE);
     }
 
     /** What a customer owes, for that customer. The shop can take the address back at any time. */
@@ -50,7 +52,24 @@ class SiteController extends Controller
             return ['customer' => $customer, 'due' => $dues->owed($customer->id), 'month' => $dues->statement($customer, $month)];
         });
 
-        return response()->view('public.due', $this->page($brand) + ['shop' => $shop] + $data)->withHeaders(self::PRIVATE);
+        return response()->view('public.due', $this->page($brand) + ['shop' => $shop, 'wants' => $this->wants($shop, $data['customer'])] + $data)->withHeaders(self::PRIVATE);
+    }
+
+    /** The customer decides on their own page whether this shop may send messages. The question is only there when the shop can. */
+    public function messages(Request $request, string $page, string $token)
+    {
+        $found = $page === 'r' ? Sale::query()->withoutGlobalScope('shop')->where('public_token', $token)->where('link_revoked', false)->first(['customer_id', 'shop_id'])
+            : Customer::query()->withoutGlobalScope('shop')->where('link_token', $token)->first(['id as customer_id', 'shop_id']);
+        abort_if($found?->customer_id === null, 404);
+        Tenant::run(Shop::query()->findOrFail($found->shop_id), null, fn () => Customer::query()->findOrFail($found->customer_id)->update(['no_messages' => ! $request->boolean('want')]));
+
+        return back();
+    }
+
+    /** @return bool|null null: nothing to ask */
+    private function wants(Shop $shop, ?Customer $customer): ?bool
+    {
+        return $customer === null || app(AutoMessages::class)->open($shop) === [] ? null : ! $customer->no_messages;
     }
 
     public function branding(Brand $brand, Geckox $geckox)

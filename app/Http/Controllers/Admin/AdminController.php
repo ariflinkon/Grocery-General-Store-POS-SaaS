@@ -11,6 +11,7 @@ use App\Models\ChannelSwitchLog;
 use App\Models\InternalMessage;
 use App\Models\Plan;
 use App\Models\Shop;
+use App\Services\Backup;
 use App\Services\Brand;
 use App\Services\Channels;
 use App\Services\Geckox;
@@ -163,11 +164,12 @@ class AdminController extends Controller
 
     // ------------------------------------------------------------------ system
 
-    public function system(Geckox $geckox)
+    public function system(Geckox $geckox, Backup $backup)
     {
         return [
             'geckox' => ['ready' => $geckox->ready(), 'url' => config('pos.geckox.url'), 'code' => config('pos.product_code')],
             'mail' => ['ready' => ! in_array(config('mail.default'), ['log', 'array'], true)],
+            'backup' => $backup->last(),
             'internal' => InternalMessage::query()->where('created_at', '>=', now()->subDays(30))->groupBy('channel', 'state')->selectRaw('channel, state, count(*) as n')->get(),
             'log' => AuditLog::query()->where('actor_type', 'admin')->latest('id')->limit(100)->get()->map(fn (AuditLog $l) => ['id' => $l->id, 'action' => $l->action, 'subject' => $l->subject, 'meta' => $l->meta, 'at' => $l->created_at->toIso8601String()]),
         ];
