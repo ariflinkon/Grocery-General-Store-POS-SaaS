@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToShop;
+use Illuminate\Database\Eloquent\Model;
+
+class SaleItem extends Model
+{
+    use BelongsToShop;
+
+    protected $guarded = ['id'];
+
+    public $timestamps = false;
+
+    protected $casts = ['by_amount' => 'boolean'];
+}

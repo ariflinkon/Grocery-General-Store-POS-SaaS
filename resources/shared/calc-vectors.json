@@ -1,0 +1,24 @@
+{
+  "lineTotal": [
+    {"name": "1.5 kg at 68/kg", "qty": 1500, "price": 6800, "factor": 1000, "expect": 10200},
+    {"name": "3 pieces at 45", "qty": 3, "price": 4500, "factor": 1, "expect": 13500},
+    {"name": "250 g at 137/kg rounds half up", "qty": 250, "price": 13750, "factor": 1000, "expect": 3438},
+    {"name": "a whole 50 kg sack", "qty": 50000, "price": 300000, "factor": 50000, "expect": 300000},
+    {"name": "beyond 2^53", "qty": 9000000, "price": 4000000000, "factor": 1000, "expect": 36000000000000}
+  ],
+  "qtyForAmount": [
+    {"name": "100 taka of rice at 68/kg", "amount": 10000, "price": 6800, "factor": 1000, "expect": 1471},
+    {"name": "20 taka of lentils at 140/kg", "amount": 2000, "price": 14000, "factor": 1000, "expect": 143}
+  ],
+  "bill": [
+    {"name": "rice by amount stays exactly 100", "lines": [{"qty": 1471, "price": 6800, "factor": 1000, "amount": 10000, "discount": 0}], "discount": 0, "roundTo": 100,
+      "expect": {"subtotal": 10000, "rounding": 0, "total": 10000, "nets": [10000]}},
+    {"name": "bill discount and rounding spread over the lines", "lines": [{"qty": 250, "price": 13750, "factor": 1000, "discount": 0}, {"qty": 2, "price": 3333, "factor": 1, "discount": 100}], "discount": 500, "roundTo": 100,
+      "expect": {"subtotal": 10004, "rounding": -4, "total": 9500, "nets": [3265, 6235]}},
+    {"name": "round to 5 taka", "lines": [{"qty": 1, "price": 10300, "factor": 1, "discount": 0}], "discount": 0, "roundTo": 500,
+      "expect": {"subtotal": 10300, "rounding": 200, "total": 10500, "nets": [10500]}}
+  ],
+  "refund": [
+    {"name": "three equal parts give back all of it", "net": 1000, "qty": 3, "steps": [1, 1, 1], "expect": [333, 334, 333]}
+  ]
+}

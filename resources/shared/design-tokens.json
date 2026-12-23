@@ -1,0 +1,19 @@
+{
+  "//": "The only place where colours, spacing and corners are written. The client and the server pages both read this file. primary and accent are starting values: Branding in the admin replaces them while the app runs.",
+  "color": {
+    "primary": "#14573C",
+    "accent": "#F0B323",
+    "bg": "#F6F7F4",
+    "ink": "#1B211D",
+    "danger": "#C8321F",
+    "surface": "#FFFFFF",
+    "ink-soft": "#56605A",
+    "line": "#D9DDD5",
+    "line-strong": "#B4BBB1",
+    "khata-paper": "#FDFBF2",
+    "khata-rule": "#CFDCE6",
+    "khata-margin": "#E0A79F"
+  },
+  "radius": { "control": "6px", "panel": "8px" },
+  "font": { "family": "'Anek Bangla Variable', 'Anek Bangla', 'Noto Sans Bengali', sans-serif" }
+}

@@ -1,0 +1,14 @@
+<?php
+
+use App\Http\Controllers\PublicApi\GeckoxController;
+use App\Http\Controllers\PublicApi\SiteController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [SiteController::class, 'home']);
+Route::get('r/{token}', [SiteController::class, 'receipt'])->where('token', '[A-Za-z0-9_-]{22,64}')->middleware('throttle:60,1');
+Route::get('manifest.webmanifest', [SiteController::class, 'manifest']);
+Route::get('admin', fn () => redirect(asset('app/admin.html')));
+
+// geckox.net sends customers here (docs/online-tools.md there).
+Route::get('login', [GeckoxController::class, 'login'])->middleware('throttle:30,1')->name('login');
+Route::get('sso', [GeckoxController::class, 'sso'])->middleware('throttle:30,1');
