@@ -16,9 +16,9 @@ if [ -e "$WEB" ] && [ ! -f "$WEB/.mudi-pos" ]; then
 fi
 
 $PHP "$COMPOSER_BIN" install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress
-# Built beside the running screens and put in place at the end.
+# The server allows few threads. The types were checked on GitHub. Built beside the running screens and put in place at the end.
 rm -rf public/app.new
-(cd client && PATH="$NODE:$PATH" npm ci --no-audit --no-fund && PATH="$NODE:$PATH" POS_OUT=../public/app.new npm run build)
+(cd client && PATH="$NODE:$PATH" npm ci --no-audit --no-fund && PATH="$NODE:$PATH" GOMAXPROCS=2 RAYON_NUM_THREADS=2 TOKIO_WORKER_THREADS=2 UV_THREADPOOL_SIZE=2 POS_OUT=../public/app.new npx vite build)
 
 $PHP artisan down --retry=30 || true
 trap '$PHP artisan up' EXIT
