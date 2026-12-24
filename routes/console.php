@@ -9,11 +9,14 @@ use App\Services\AutoMessages;
 use App\Services\Backup;
 use App\Services\Geckox;
 use App\Services\Notices;
+use App\Support\AppendOnlyTables;
 use App\Support\Show;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 Artisan::command('pos:admin {email} {--name=Admin}', function (string $email) {
     $password = $this->secret('Password (at least 10 characters)');
@@ -25,6 +28,30 @@ Artisan::command('pos:admin {email} {--name=Admin}', function (string $email) {
     Admin::query()->updateOrCreate(['email' => mb_strtolower($email)], ['name' => $this->option('name'), 'password' => $password, 'active' => true]);
     $this->info("Administrator $email is ready.");
 })->purpose('Create a super administrator, or set a new password');
+
+Artisan::command('pos:remove-shop {uuid} {--name= : the name of the shop, to be sure it is the right one}', function (string $uuid) {
+    $shop = Shop::query()->where('uuid', $uuid)->first();
+    if ($shop === null) {
+        $this->error('There is no such shop.');
+
+        return 1;
+    }
+    if (($this->option('name') ?? $this->ask("Everything of \"$shop->name\" goes, for good. Type the name of the shop")) !== $shop->name) {
+        $this->error('The name differs. Nothing was removed.');
+
+        return 1;
+    }
+    $tables = array_filter(array_column(Schema::getTables(Schema::getCurrentSchemaName()), 'name'), fn (string $t) => Schema::hasColumn($t, 'shop_id'));
+    AppendOnlyTables::lifted(fn () => Schema::withoutForeignKeyConstraints(fn () => DB::transaction(function () use ($tables, $shop) {
+        foreach ($tables as $table) {
+            DB::table($table)->where('shop_id', $shop->id)->delete();
+        }
+        DB::table('shops')->where('id', $shop->id)->delete();
+    })));
+    Storage::disk('local')->deleteDirectory("papers/$shop->uuid");
+    Storage::disk('uploads')->deleteDirectory("shops/$shop->uuid");
+    $this->info('Removed. The nightly backups still hold it until they are replaced, within 14 days.');
+})->purpose('Remove a closed shop and all its data, when its owner asks for that');
 
 Artisan::command('geckox:refresh', function (Geckox $geckox) {
     Shop::query()->where('source', 'geckox')->orderBy('access_checked_at')->limit(200)->get()->filter(fn (Shop $s) => $geckox->stale($s))->each(fn (Shop $s) => $geckox->refresh($s));

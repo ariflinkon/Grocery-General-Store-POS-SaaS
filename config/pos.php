@@ -13,6 +13,9 @@ return [
     // Trial for a shop that registers here and not on geckox.net.
     'open_registration' => (bool) env('POS_OPEN_REGISTRATION', true),
 
+    // Written on the privacy page, where people ask for their data or its removal.
+    'support_email' => env('POS_SUPPORT_EMAIL'),
+
     // Starting look, until Branding in the admin says otherwise. Colours come from resources/shared/design-tokens.json.
     'brand' => ['name_bn' => 'মুদি ও জেনারেল স্টোর POS', 'name_en' => 'Grocery & General Store POS'],
 ];

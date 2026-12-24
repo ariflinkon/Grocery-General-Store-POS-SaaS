@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Plan;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Services\Ai;
 use App\Services\AutoMessages;
 use App\Services\Brand;
 use App\Services\Geckox;
@@ -26,6 +27,12 @@ class SiteController extends Controller
             'trial' => config('pos.open_registration') ? (int) Plan::query()->where('active', true)->orderByDesc('sort')->value('trial_days') : 0,
             'buy' => $geckox->ready() ? $geckox->plansUrl() : null,
         ]);
+    }
+
+    /** What is kept and why. A service that is off is not named, one that is on has to be. */
+    public function privacy(Brand $brand, Ai $ai)
+    {
+        return view('public.privacy', $this->page($brand) + ['contact' => config('pos.support_email'), 'ai' => $ai->on()]);
     }
 
     /** The receipt behind a shared link. The address is 128 random bits, and the shop can switch it off. */

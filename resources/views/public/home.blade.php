@@ -48,7 +48,7 @@ footer{border-top:1px solid var(--line-strong);padding:24px 0;font-size:16px}
 @foreach($plans as $p)<tr><td><b>{{ $show->t($p->name_bn, $p->name_en) }}</b></td><td>{{ $p->limits['users'] ? $show->t($show->digits($p->limits['users']).' জন', $p->limits['users'].' people') : $show->t('যত জন খুশি', 'Any number') }}, {{ $p->limits['products'] ? $show->t($show->digits($p->limits['products']).' রকম', $p->limits['products'].' items') : $show->t('যত রকম খুশি', 'any number of items') }}</td><td class="n">{{ $show->taka($p->price_month) }}</td>@if($plans->contains(fn ($x) => $x->price_half !== null))<td class="n">{{ $p->price_half === null ? '—' : $show->taka($p->price_half) }}</td>@endif @if($plans->contains(fn ($x) => $x->price_year !== null))<td class="n">{{ $p->price_year === null ? '—' : $show->taka($p->price_year) }}</td>@endif</tr>@endforeach
 </tbody></table>@if($buy)<p style="margin-top:20px"><a class="btn main" href="{{ $buy }}">{{ $show->t('প্যাকেজ কিনুন', 'Buy a package') }}</a></p>@endif</section>
 @endif
-<footer><div class="w soft">{{ $show->t($brand['name_bn'], $brand['name_en']) }}</div></footer>
+<footer><div class="w soft">{{ $show->t($brand['name_bn'], $brand['name_en']) }} · <a href="{{ route('privacy') }}{{ $show->t('', '?lang=en') }}">{{ $show->t('গোপনীয়তা', 'Privacy') }}</a></div></footer>
 <script>
 (function(){var B='০১২৩৪৫৬৭৮৯',bn=@json($show->t('bn', 'en'))==='bn',p=document.getElementById('p'),a=document.getElementById('a'),o=document.getElementById('o');
 function num(s){return parseFloat(s.replace(/[০-৯]/g,function(d){return B.indexOf(d)}).replace(/,/g,''))}

@@ -4,7 +4,7 @@ import { clock, dateOf, digits, plain, taka, todayYmd, when } from '../domain/fo
 import { SITE } from '../lib/api';
 import { getLang, setLang, t } from '../lib/i18n';
 import type { Found } from '../lib/btprinter';
-import { APP, bluetoothPrinters } from '../lib/native';
+import { APP, bluetoothPrinters, openOut } from '../lib/native';
 import { BLE, choice, choose, connect, forget, openDrawer, type Way, ways } from '../lib/printer';
 import { connectScale, scaleReady, scaleSupported } from '../lib/scale';
 import { api, can, get, keepMe, signOut, store, useApp } from '../lib/store';
@@ -35,6 +35,7 @@ function MePart() {
     return <div className="panel pad stack"><div className="head"><div className="grow"><h2>{me.user.name}</h2><span className="soft">{role(me.user.role)}, {me.shop.name}</span></div><span className="soft">{t('এই ডিভাইস', 'This device')}: {me.device.code}</span></div>
         <Field label={t('ভাষা', 'Language')}><Pick value={getLang()} onValue={setLang} options={[['bn', 'বাংলা'], ['en', 'English']]} /></Field>
         <LockSetting />
+        <div className="row"><Btn onClick={() => openOut(`${SITE}privacy${getLang() === 'en' ? '?lang=en' : ''}`)}>{t('গোপনীয়তার কথা', 'Privacy')}</Btn></div>
         <Btn look="bad" busy={busy} onClick={() => run(async () => { await sync(); if (get().sales.some((s) => s.status !== 'stored')) setSure(true); else await signOut(); })}>{t('বেরিয়ে যান', 'Sign out')}</Btn>
         {sure && <Box title={t('কিছু বিল এখনো জমা হয়নি', 'Some bills are not sent yet')} onClose={() => setSure(false)} foot={<><Btn onClick={() => setSure(false)}>{t('থাকি', 'Stay')}</Btn><Btn look="bad" onClick={() => void signOut()}>{t('তবু বেরিয়ে যান', 'Sign out anyway')}</Btn></>}><p>{t(`${digits(waiting)}টি বিল এই ডিভাইসে রাখা থাকবে। একই দোকানে আবার ঢুকলে নিজে থেকেই জমা হবে।`, `${waiting} bills stay on this device and are sent when somebody of this shop signs in again.`)}</p></Box>}</div>;
 }

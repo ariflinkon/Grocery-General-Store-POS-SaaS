@@ -58,4 +58,33 @@ class BackupTest extends TestCase
         array_map(unlink(...), glob("$folder/*"));
         rmdir($folder);
     }
+
+    public function test_a_closed_shop_can_be_removed_and_its_neighbour_stays(): void
+    {
+        $a = $this->shop('রহিম স্টোর');
+        $b = $this->shop('করিম স্টোর');
+        foreach ([$a, $b] as $s) {
+            $p = $this->product($s['owner']);
+            $this->buy($s['owner'], $p, 10_000, 50_000);
+            $this->sync($s['cashier'], $this->bill($s['cashier'], $p, 1500));
+        }
+        $gone = Shop::query()->where('name', 'রহিম স্টোর')->first();
+        $this->artisan('pos:remove-shop', ['uuid' => $gone->uuid, '--name' => 'করিম স্টোর'])->assertExitCode(1);
+        $this->assertSame(2, DB::table('sales')->count());
+        $this->artisan('pos:remove-shop', ['uuid' => $gone->uuid, '--name' => 'রহিম স্টোর'])->assertExitCode(0);
+        foreach (['sales', 'sale_items', 'products', 'stock_movements', 'users', 'personal_access_tokens'] as $table) {
+            $this->assertSame(0, DB::table($table)->where('shop_id', $gone->id)->count(), $table);
+            $this->assertGreaterThan(0, DB::table($table)->count(), $table);
+        }
+        $this->assertSame(['করিম স্টোর'], Shop::query()->pluck('name')->all());
+        $this->expectException(QueryException::class);
+        DB::table('stock_movements')->delete();
+    }
+
+    public function test_the_privacy_page_names_only_what_is_on(): void
+    {
+        config(['pos.support_email' => 'help@example.com']);
+        $this->get('/privacy')->assertOk()->assertSee('help@example.com')->assertDontSee('Anthropic')->assertDontSee('GeckoX');
+        $this->get('/privacy?lang=en')->assertOk()->assertSee('Permissions on the phone');
+    }
 }

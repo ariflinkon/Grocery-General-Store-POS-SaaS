@@ -15,7 +15,7 @@ bash scripts/build-release.sh      # release/mudi-pos.zip
 1. hPanel থেকে সাবডোমেইন খুলুন, PHP 8.3 বাছুন, SSL চালু করুন।
 2. নতুন MySQL ডাটাবেস ও ইউজার বানান। GeckoX-এর ডাটাবেস ব্যবহার করবেন না।
 3. zip-এর সবকিছু সাবডোমেইনের ফোল্ডারে extract করুন। রুটের `.htaccess` শুধু `public/` খোলা রাখে।
-4. `.env.example` কপি করে `.env` বানান। বদলান: `APP_URL`, `DB_*`, `MAIL_*`। `MAIL_MAILER=smtp` না দিলে কোনো ইমেইল যাবে না।
+4. `.env.example` কপি করে `.env` বানান। বদলান: `APP_URL`, `DB_*`, `MAIL_*`। `MAIL_MAILER=smtp` না দিলে কোনো ইমেইল যাবে না। `POS_SUPPORT_EMAIL` গোপনীয়তার পাতায় দেখায়।
 5. SSH-এ ওই ফোল্ডারে:
 
 ```bash

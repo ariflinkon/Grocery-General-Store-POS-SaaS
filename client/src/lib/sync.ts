@@ -5,6 +5,7 @@ const KEEP = 300;     // stored bills kept for reprinting without internet
 const BATCH = 25;
 let running: Promise<void> | null = null;
 let again = false;
+let soon = 0;             // quick tries in a row
 
 interface Result { uuid: string; status: 'stored' | 'duplicate' | 'rejected' | 'retry'; error?: LocalSale['error'] }
 
@@ -24,10 +25,13 @@ async function run() {
     const token = get().token;
     set({ syncing: true });
     try {
-        await push();
+        const busy = await push();
         if (get().token !== token) return;
         await pull();
         set({ online: true, syncedAt: Date.now(), failed: null });
+        // The server was busy with another device of the shop. It is free again long before the next round.
+        soon = busy ? soon + 1 : 0;
+        if (busy && soon <= 5) setTimeout(() => void sync(), 1500 * soon);
     } catch (e) {
         set(e instanceof ApiError && e.offline ? { online: false, failed: e.message } : { failed: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -35,7 +39,9 @@ async function run() {
     }
 }
 
+/** @returns true when the server asked to send some again */
 async function push() {
+    let busy = false;
     // From storage and not from memory: another tab may have added some.
     const all = await store().sales();
     const waiting = all.filter((s) => s.status === 'waiting').sort((a, b) => a.at - b.at);
@@ -45,7 +51,7 @@ async function push() {
         const by = new Map(results.map((r) => [r.uuid, r]));
         const done = part.flatMap((s): LocalSale[] => {
             const r = by.get(s.uuid);
-            if (!r || r.status === 'retry') return [];
+            if (!r || r.status === 'retry') { busy = true; return []; }
             return [r.status === 'rejected' ? { ...s, status: 'rejected', approve: false, error: r.error } : { ...s, status: 'stored', error: undefined }];
         });
         await store().updateSales(done);
@@ -53,6 +59,7 @@ async function push() {
     }
     const old = all.filter((s) => s.status === 'stored').slice(KEEP);
     if (old.length) await store().dropSales(old.map((s) => s.uuid));
+    return busy;
 }
 
 export async function reload() {

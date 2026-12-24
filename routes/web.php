@@ -5,6 +5,7 @@ use App\Http\Controllers\PublicApi\SiteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [SiteController::class, 'home']);
+Route::get('privacy', [SiteController::class, 'privacy'])->name('privacy');
 Route::get('r/{token}', [SiteController::class, 'receipt'])->where('token', '[A-Za-z0-9_-]{22,64}')->middleware('throttle:60,1');
 Route::get('k/{token}', [SiteController::class, 'dueBook'])->where('token', '[A-Za-z0-9]{32}')->middleware('throttle:60,1');
 Route::post('{page}/{token}/messages', [SiteController::class, 'messages'])->where(['page' => '[rk]', 'token' => '[A-Za-z0-9_-]{22,64}'])->middleware('throttle:20,1');

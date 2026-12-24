@@ -1,4 +1,5 @@
 import { parseScaled } from '../domain/format';
+import { APP } from './native';
 
 /** A scale on a serial cable. Most send a line such as "ST,GS,+  1.471 kg" several times a second; the last steady one counts. */
 export function readWeight(line: string): number | null {
@@ -11,7 +12,7 @@ export function readWeight(line: string): number | null {
 let grams: number | null = null;
 let connected = false;
 export const scaleReady = () => connected;
-export const scaleSupported = () => 'serial' in navigator;
+export const scaleSupported = () => !APP && 'serial' in navigator;
 export const weightNow = () => grams;
 
 export async function connectScale(baudRate: number): Promise<void> {
