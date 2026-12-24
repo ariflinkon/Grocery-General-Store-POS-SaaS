@@ -46,3 +46,16 @@ jobs:
       - name: What the screens looked like when a test failed
         if: failure()
         run: for f in /tmp/pos-e2e-results/*/*/error-context.md; do echo "== $f"; sed -n '/# Page snapshot/,/# Test source/p' "$f" | grep -v cursor; done
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: client/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && npm run app -- android
+        working-directory: client
+        env: { POS_URL: 'https://pos.example.com' }
+      - run: ./gradlew assembleDebug lintDebug --no-daemon --console=plain
+        working-directory: client/android
