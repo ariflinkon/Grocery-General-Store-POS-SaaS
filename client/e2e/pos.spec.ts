@@ -63,14 +63,14 @@ test('cash and due in one bill stay as written while the customer is chosen', as
     await page.getByLabel('নগদ টাকা', { exact: true }).fill('30');
     await page.getByRole('button', { name: 'বাকি', exact: true }).click();
     await page.getByRole('button', { name: /কার বাকি/ }).click();
-    await page.getByRole('row', { name: /কামরুল/ }).click();
+    await page.getByRole('row', { name: /জামাল ভাই/ }).click();
     await expect(page.getByLabel('নগদ টাকা', { exact: true })).toHaveValue('30');
     await expect(page.getByLabel('বাকি', { exact: true })).toHaveValue('১২');
     await page.getByRole('button', { name: 'টাকা পেলাম' }).click();
     await expect(page.locator('.bar .state').first()).toContainText('সব জমা আছে');
     const sales = (await (await request.get('api/v1/sales', { headers: { Authorization: `Bearer ${await token(request)}` } })).json()).sales;
     expect(sales[0].payments.map((p: { method: string; amount: number }) => [p.method, p.amount])).toEqual([['cash', 3000], ['due', 1200]]);
-    expect(sales[0].customer.name).toBe('কামরুল');
+    expect(sales[0].customer.name).toBe('জামাল ভাই');
 });
 
 test('two devices offline, twenty bills each: forty bills, none twice, stock right', async ({ browser, request }) => {

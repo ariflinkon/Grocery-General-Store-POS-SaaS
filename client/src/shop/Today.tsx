@@ -30,6 +30,7 @@ export function Today() {
                     </div>
                     {(d.deliveries > 0 || d.notices > 0) && <div className="row wrap">{d.deliveries > 0 && <a className="btn" href="#/bills/delivery">{t(`${digits(d.deliveries)}টি ডেলিভারি বাকি`, `${d.deliveries} deliveries open`)}</a>}{d.notices > 0 && can('settings') && <a className="btn" href="#/notices">{t(`${digits(d.notices)}টি নতুন খবর`, `${d.notices} new notices`)}</a>}</div>}
                     <p className="small soft">{t(`হিসাব ${clock(new Date().toISOString())} পর্যন্ত`, `As of ${clock(new Date().toISOString())}`)}</p>
+                    <a href="#/report" className="only-phone">{t('পুরো লাভ-ক্ষতি দেখুন', 'See all profit and loss')}</a>
                 </>}</Loaded>
             </div>
             <nav className="quick" aria-label={t('দ্রুত কাজ', 'Quick actions')}>

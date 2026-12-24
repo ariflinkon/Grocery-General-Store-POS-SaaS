@@ -36,7 +36,7 @@
 .preview .phone { display: flex; gap: 12px; align-items: center; }
 .preview .phone img { width: 52px; height: 52px; }
 @media (max-width: 820px) {
-    .admin { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .admin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .admin aside { padding: 10px 0 0; }
     .admin aside img { height: 28px; margin-bottom: 6px; }
     .admin aside nav { display: flex; overflow-x: auto; }

@@ -61,7 +61,7 @@ function Shop() {
         ['pos', t('বিক্রি', 'Sell'), CashRegister], ['due', t('বাকি', 'Due'), BookOpenText], can('stock') ? ['stock', t('স্টক', 'Stock'), Package] : ['goods', t('স্টক', 'Stock'), Package],
         can('reports') ? ['today', t('রিপোর্ট', 'Report'), ChartBar] : ['bills', t('বিল', 'Bills'), Receipt], ['more', t('আরও', 'More'), DotsThree],
     ] as [string, string, typeof Package][];
-    const onPhone = phone.some((p) => p[0] === path[0]) ? path[0] : 'more';
+    const onPhone = path[0] === 'report' ? 'today' : phone.some((p) => p[0] === path[0]) ? path[0] : 'more';
     return <div className="frame">
         <header className="bar">
             <a className="logo no-phone" href={'#/' + home}><img src={getBrand()?.logo_dark} alt={brandName()} /></a>

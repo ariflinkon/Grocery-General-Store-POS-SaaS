@@ -61,8 +61,8 @@ class MessageController extends Controller
     public function send(Request $request)
     {
         $this->enter();
-        $data = $request->validate(['uuid' => 'required|uuid', 'channel' => 'required|in:'.implode(',', $this->open), 'kind' => 'required|in:receipt,due,statement,offer', 'sale_id' => 'required_if:kind,receipt|integer', 'customer_id' => 'required_if:kind,due,statement|integer',
-            'month' => 'required_if:kind,statement|date_format:Y-m', 'text' => 'required_if:kind,offer|string|min:5|max:300']);
+        $data = $request->validate(['uuid' => 'required|uuid', 'channel' => 'required|in:'.implode(',', $this->open), 'kind' => 'required|in:receipt,due,statement,offer', 'sale_id' => 'nullable|required_if:kind,receipt|integer', 'customer_id' => 'nullable|required_if:kind,due,statement|integer',
+            'month' => 'nullable|required_if:kind,statement|date_format:Y-m', 'text' => 'nullable|required_if:kind,offer|string|min:5|max:300']);
         $by = Tenant::user();
         $once = $data['kind'].':'.$data['uuid'];
         if ($data['kind'] === 'offer') {

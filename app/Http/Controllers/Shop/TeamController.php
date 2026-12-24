@@ -91,7 +91,7 @@ class TeamController extends Controller
     /** earned: the month's salary, once a month. paid: money handed over, also in advance; it is an expense of the day it is paid. */
     public function pay(Request $request, int $id, CashBook $cash)
     {
-        $data = $request->validate(['uuid' => 'required|uuid', 'type' => 'required|in:earned,paid', 'amount' => 'required|integer|min:1|max:1000000000', 'month' => 'required_if:type,earned|nullable|date_format:Y-m', 'account' => 'required_if:type,paid|in:'.implode(',', CashBook::ACCOUNTS), 'note' => 'nullable|string|max:190']);
+        $data = $request->validate(['uuid' => 'required|uuid', 'type' => 'required|in:earned,paid', 'amount' => 'required|integer|min:1|max:1000000000', 'month' => 'nullable|required_if:type,earned|nullable|date_format:Y-m', 'account' => 'nullable|required_if:type,paid|in:'.implode(',', CashBook::ACCOUNTS), 'note' => 'nullable|string|max:190']);
         DB::transaction(function () use ($id, $data, $cash) {
             $worker = Worker::query()->whereKey($id)->lockForUpdate()->firstOrFail();
             if (PayEntry::query()->where('uuid', $data['uuid'])->exists()) {

@@ -43,3 +43,6 @@ jobs:
         working-directory: client
       - run: npx playwright install --with-deps chromium && npx playwright test --trace off
         working-directory: client
+      - name: What the screens looked like when a test failed
+        if: failure()
+        run: for f in /tmp/pos-e2e-results/*/*/error-context.md; do echo "== $f"; sed -n '/# Page snapshot/,/# Test source/p' "$f" | grep -v cursor; done

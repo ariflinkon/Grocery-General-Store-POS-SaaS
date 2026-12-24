@@ -34,7 +34,7 @@ class NoticeController extends Controller
     /** This device wants push messages, or none any more. */
     public function push(Request $request)
     {
-        $data = $request->validate(['kind' => 'nullable|in:web,app', 'address' => 'required_with:kind|string|max:2000', 'lang' => 'in:bn,en']);
+        $data = $request->validate(['kind' => 'nullable|in:web,app', 'address' => 'nullable|required_with:kind|string|max:2000', 'lang' => 'in:bn,en']);
         PushTarget::query()->where('device_id', Tenant::device()->id)->delete();
         if (isset($data['kind'])) {
             $this->checkAddress($data['kind'], $data['address']);

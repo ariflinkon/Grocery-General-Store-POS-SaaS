@@ -126,7 +126,7 @@ class GrowthController extends Controller
 
     public function moveDelivery(Request $request, int $id, Deliveries $deliveries, Sales $sales)
     {
-        $data = $request->validate(['to' => 'required|in:out,done,back', 'rider' => 'nullable|string|max:120', 'account' => 'required_if:to,done|in:cash,bkash,nagad,rocket,card,bank', 'reason' => 'required_if:to,back|string|max:190']);
+        $data = $request->validate(['to' => 'required|in:out,done,back', 'rider' => 'nullable|string|max:120', 'account' => 'nullable|required_if:to,done|in:cash,bkash,nagad,rocket,card,bank', 'reason' => 'nullable|required_if:to,back|string|max:190']);
         if ($data['to'] === 'back' && ! Tenant::user()->allows('void')) {
             throw new DomainError('not_allowed', 'এই কাজের অনুমতি আপনার নেই।', 'You are not allowed to do this.', 403);
         }
