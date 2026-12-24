@@ -4,7 +4,7 @@ import { getLang } from './i18n';
 
 export interface Brand { version: number; name_bn: string; name_en: string; logo_light: string; logo_dark: string; icon: string; primary: string; accent: string; register: boolean; geckox_login: string | null }
 
-const KEY = 'brand';
+const KEY = 'mudi:brand';
 let brand: Brand | null = JSON.parse(localStorage.getItem(KEY) ?? 'null');
 const heard = new Set<() => void>();
 export const getBrand = () => brand;

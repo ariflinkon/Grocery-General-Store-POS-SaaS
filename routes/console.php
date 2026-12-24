@@ -5,6 +5,7 @@ use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\User;
 use App\Services\AutoMessages;
 use App\Services\Backup;
 use App\Services\Geckox;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 Artisan::command('pos:admin {email} {--name=Admin}', function (string $email) {
-    $password = $this->secret('Password (at least 10 characters)');
+    $password = getenv('POS_ADMIN_PASSWORD') ?: $this->secret('Password (at least 10 characters)');
     if (mb_strlen((string) $password) < 10) {
         $this->error('Too short.');
 
@@ -43,6 +44,7 @@ Artisan::command('pos:remove-shop {uuid} {--name= : the name of the shop, to be 
     }
     $tables = array_filter(array_column(Schema::getTables(Schema::getCurrentSchemaName()), 'name'), fn (string $t) => Schema::hasColumn($t, 'shop_id'));
     AppendOnlyTables::lifted(fn () => Schema::withoutForeignKeyConstraints(fn () => DB::transaction(function () use ($tables, $shop) {
+        DB::table('personal_access_tokens')->where('tokenable_type', User::class)->whereIn('tokenable_id', DB::table('users')->where('shop_id', $shop->id)->select('id'))->delete();
         foreach ($tables as $table) {
             DB::table($table)->where('shop_id', $shop->id)->delete();
         }

@@ -23,10 +23,11 @@ export const useApp = <T,>(pick: (s: State) => T): T => useSyncExternalStore(sub
 let storage: Storage | null = null;
 export const store = () => { if (!storage) throw new Error('Not signed in.'); return storage; };
 
-const SESSION = 'session';
+// Other apps live on the same address, so every name kept in the browser begins with ours.
+const SESSION = 'mudi:session';
 export const deviceUuid = () => {
-    let id = localStorage.getItem('device');
-    if (!id) localStorage.setItem('device', id = crypto.randomUUID());
+    let id = localStorage.getItem('mudi:device');
+    if (!id) localStorage.setItem('mudi:device', id = crypto.randomUUID());
     return id;
 };
 export const api = client(() => state.token, () => { if (state.token) signOut(false); });

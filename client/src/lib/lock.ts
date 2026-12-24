@@ -1,5 +1,5 @@
 /** A PIN over the app on this device. It keeps others from looking; the account itself is guarded by its password on the server. */
-const KEY = 'lock';
+const KEY = 'mudi:lock';
 interface Kept { salt: string; hash: string; finger: boolean; tries: number; until: number }
 const read = (): Kept | null => JSON.parse(localStorage.getItem(KEY) ?? 'null');
 const write = (k: Kept) => localStorage.setItem(KEY, JSON.stringify(k));

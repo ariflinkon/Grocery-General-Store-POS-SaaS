@@ -1,0 +1,39 @@
+# The grocery POS. Installed by deploy/install.sh, so change it in the repository.
+<IfModule mod_rewrite.c>
+    Options -MultiViews -Indexes
+    RewriteEngine On
+    RewriteBase /grocery/
+
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteRule ^ %1 [L,R=308,NE]
+
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+DirectoryIndex index.php
+
+<IfModule mod_headers.c>
+    # The phone apps draw the logo of a shop into the picture of a receipt, and their pages come from another address.
+    <FilesMatch "\.(png|jpe?g|webp|svg)$">
+        Header set Access-Control-Allow-Origin "*"
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+    # An uploaded picture is a picture and nothing else.
+    <FilesMatch "\.(js|css|png|jpe?g|svg|woff2)$">
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+    # These two decide which version a shop runs. A browser asks for them every time.
+    <FilesMatch "^(sw\.js|index\.html|admin\.html)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>

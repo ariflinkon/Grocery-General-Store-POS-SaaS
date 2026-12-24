@@ -1,13 +1,14 @@
 /* Keeps the shop's screens and pictures on the device. Bills and stock are in IndexedDB, not here. */
-const SHELL = 'shell-__ID__';
-const PICTURES = 'pictures';
+// The site has other apps beside this one, and they all share one store of caches.
+const SHELL = 'mudi-shell-__ID__';
+const PICTURES = 'mudi-pictures';
 const FILES = __FILES__;
 
 self.addEventListener('install', (e) => {
     e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-    e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+    e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('mudi-shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
     const url = new URL(e.request.url);
@@ -27,7 +28,7 @@ self.addEventListener('fetch', (e) => {
         e.respondWith(fetch(e.request).catch(() => caches.match('index.html', { cacheName: SHELL })));
         return;
     }
-    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((kept) => kept || fetch(e.request)));
+    e.respondWith(caches.match(e.request, { ignoreSearch: true, cacheName: SHELL }).then((kept) => kept || fetch(e.request)));
 });
 self.addEventListener('push', (e) => {
     const m = e.data ? e.data.json() : {};

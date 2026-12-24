@@ -1,6 +1,6 @@
 import { client } from '../lib/api';
 
-const KEY = 'admin';
+const KEY = 'mudi:admin';
 let token = sessionStorage.getItem(KEY);     // gone when the browser is closed
 const heard = new Set<() => void>();
 export const getToken = () => token;

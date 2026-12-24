@@ -4,7 +4,7 @@ import type { Found } from './btprinter';
 import { APP, bluetoothPrinters, printHtml } from './native';
 
 export type Way = 'browser' | 'usb' | 'serial' | 'bluetooth';
-const KEY = 'printer';
+const KEY = 'mudi:printer';
 export interface PrinterChoice { way: Way; name: string | null; drawer: boolean; auto: boolean; at?: Found }
 export const choice = (): PrinterChoice => ({ way: 'browser', name: null, drawer: false, auto: false, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') });
 export const choose = (c: PrinterChoice) => localStorage.setItem(KEY, JSON.stringify(c));

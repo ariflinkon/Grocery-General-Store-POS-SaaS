@@ -72,10 +72,13 @@ class BackupTest extends TestCase
         $this->artisan('pos:remove-shop', ['uuid' => $gone->uuid, '--name' => 'করিম স্টোর'])->assertExitCode(1);
         $this->assertSame(2, DB::table('sales')->count());
         $this->artisan('pos:remove-shop', ['uuid' => $gone->uuid, '--name' => 'রহিম স্টোর'])->assertExitCode(0);
-        foreach (['sales', 'sale_items', 'products', 'stock_movements', 'users', 'personal_access_tokens'] as $table) {
+        foreach (['sales', 'sale_items', 'products', 'stock_movements', 'users'] as $table) {
             $this->assertSame(0, DB::table($table)->where('shop_id', $gone->id)->count(), $table);
             $this->assertGreaterThan(0, DB::table($table)->count(), $table);
         }
+        $left = User::query()->pluck('id');
+        $this->assertSame(0, DB::table('personal_access_tokens')->whereNotIn('tokenable_id', $left)->count());
+        $this->assertGreaterThan(0, DB::table('personal_access_tokens')->count());
         $this->assertSame(['করিম স্টোর'], Shop::query()->pluck('name')->all());
         $this->expectException(QueryException::class);
         DB::table('stock_movements')->delete();

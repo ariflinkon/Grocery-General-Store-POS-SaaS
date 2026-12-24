@@ -92,6 +92,7 @@ test('VAT is off until the owner turns it on, then the bill offers Mushak 6.3', 
     await page.getByRole('button', { name: 'টাকা পেলাম' }).click();
     await expect(page.getByRole('button', { name: /৬\.৩/ })).toBeVisible();
     await page.getByRole('button', { name: 'নতুন বিল' }).click();
+    await expect(page.locator('.bar .state').first()).toContainText('সব জমা আছে');
     await open(page, 'report/vat');
     await expect(page.locator('main')).toContainText('৳২');
     await open(page, 'settings/tax');

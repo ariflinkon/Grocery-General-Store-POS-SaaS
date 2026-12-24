@@ -35,7 +35,7 @@ function Running() {
 
 /** Counting takes an hour and more, so the count stays on the phone until it is sent. */
 function Count() {
-    const key = `count-${useApp((s) => s.me!.shop.id)}`;
+    const key = `mudi:count-${useApp((s) => s.me!.shop.id)}`;
     const products = useApp((s) => s.products);
     const [rows, setRows] = useState<{ id: number; counted: number }[]>(() => JSON.parse(localStorage.getItem(key) ?? '[]'));
     const [product, setProduct] = useState<Product | null>(null);

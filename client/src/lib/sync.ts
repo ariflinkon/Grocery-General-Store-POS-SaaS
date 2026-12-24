@@ -13,7 +13,7 @@ interface Result { uuid: string; status: 'stored' | 'duplicate' | 'rejected' | '
 export function sync(): Promise<void> {
     if (!get().token) return Promise.resolve();
     if (running) { again = true; return running; }
-    const locked = (work: () => Promise<void>) => (navigator.locks ? navigator.locks.request('pos-sync', work) : work());
+    const locked = (work: () => Promise<void>) => (navigator.locks ? navigator.locks.request('mudi:sync', work) : work());
     running = Promise.resolve(locked(run)).catch(() => {}).finally(() => {
         running = null;
         if (again) { again = false; void sync(); }

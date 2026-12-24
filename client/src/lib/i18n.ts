@@ -1,11 +1,11 @@
 export type Lang = 'bn' | 'en';
-let lang: Lang = (typeof localStorage !== 'undefined' && (localStorage.getItem('lang') as Lang)) || 'bn';
+let lang: Lang = (typeof localStorage !== 'undefined' && (localStorage.getItem('mudi:lang') as Lang)) || 'bn';
 const heard = new Set<() => void>();
 
 export const getLang = () => lang;
 export function setLang(next: Lang) {
     lang = next;
-    localStorage.setItem('lang', next);
+    localStorage.setItem('mudi:lang', next);
     document.documentElement.lang = next;
     heard.forEach((f) => f());
 }
