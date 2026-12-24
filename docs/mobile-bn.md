@@ -10,7 +10,7 @@
 
 ```bash
 cd client && npm ci
-POS_URL=https://আপনার-ঠিকানা npm run app -- android
+POS_URL=https://geckox.net/grocery npm run app -- android
 cd android
 ./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (সরাসরি ফোনে)
 ./gradlew bundleRelease        # app/build/outputs/bundle/release/app-release.aab (Play Store)
@@ -51,7 +51,7 @@ keyPassword=...
 
 ```bash
 cd client && npm ci
-POS_URL=https://আপনার-ঠিকানা npm run app -- ios
+POS_URL=https://geckox.net/grocery npm run app -- ios
 cd ios/App && pod install && open App.xcworkspace
 ```
 

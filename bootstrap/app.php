@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 Route::post('setup', [GeckoxController::class, 'setup']);
                 Route::post('setup/save', [GeckoxController::class, 'saveSetup']);
                 Route::post('access-changed', [GeckoxController::class, 'accessChanged']);
+                Route::post('sign-out', [GeckoxController::class, 'signOut']);
+                Route::post('face', [GeckoxController::class, 'face']);
             });
         },
     )

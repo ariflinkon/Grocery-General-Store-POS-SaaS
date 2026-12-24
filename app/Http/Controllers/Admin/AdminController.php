@@ -49,6 +49,21 @@ class AdminController extends Controller
         return ['ok' => true];
     }
 
+    /** The administrator's own password. Every other sign-in with the old one ends. */
+    public function password(Request $request)
+    {
+        $data = $request->validate(['now' => 'required|string|max:100', 'next' => 'required|string|min:12|max:72']);
+        $admin = $request->user('sanctum');
+        if (! Hash::check($data['now'], $admin->password)) {
+            throw new DomainError('wrong_password', 'এখনকার পাসওয়ার্ড মিলছে না।', 'The present password is wrong.');
+        }
+        $admin->update(['password' => $data['next']]);
+        $admin->tokens()->whereKeyNot($admin->currentAccessToken()->getKey())->delete();
+        Audit::log('admin.password');
+
+        return ['ok' => true];
+    }
+
     // ------------------------------------------------------------------ branding
 
     public function branding(Brand $brand)

@@ -183,6 +183,7 @@ Route::prefix('admin')->group(function () {
     Route::post('login', [AdminController::class, 'login'])->middleware('throttle:sign-in');
     Route::middleware(AdminOnly::class)->group(function () {
         Route::post('logout', [AdminController::class, 'logout']);
+        Route::put('password', [AdminController::class, 'password'])->middleware('throttle:10,1');
         Route::get('branding', [AdminController::class, 'branding']);
         Route::post('branding', [AdminController::class, 'saveBranding']);
         Route::post('branding/revert', [AdminController::class, 'revertBranding']);

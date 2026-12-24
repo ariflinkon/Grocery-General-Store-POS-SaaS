@@ -34,6 +34,21 @@ class Brand
         ];
     }
 
+    /** @return array<string, mixed> the look as geckox.net asks for it (docs/online-tools.md there, "A tool with a look of its own") */
+    public function face(): array
+    {
+        $b = $this->current();
+        $color = self::tokens()['color'];
+        $picture = fn (string $url) => "$url?v={$b['version']}";
+
+        return [
+            'name' => $b['name_bn'], 'name_en' => $b['name_en'],
+            // Mail programs show no SVG. Without a PNG the name is written instead.
+            'pictures' => ['light' => $picture($b['logo_light']), 'dark' => $picture($b['logo_dark']), 'icon' => $picture($b['icon']), 'favicon' => $picture($b['icon']), 'mail' => str_ends_with($b['logo_light'], '.png') ? $picture($b['logo_light']) : null],
+            'colours' => ['main' => $b['primary'], 'accent' => $b['accent'], 'deep' => $color['ink'], 'ground' => $color['bg'], 'ink' => $color['ink']],
+        ];
+    }
+
     /** Every save is a new row: the old look stays to go back to. */
     public function save(array $data, ?int $adminId, ?int $revertedFrom = null): Branding
     {

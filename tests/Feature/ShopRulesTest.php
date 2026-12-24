@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\PlainMail;
+use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\CashEntry;
 use App\Models\DueEntry;
@@ -14,9 +15,11 @@ use App\Models\User;
 use App\Services\Geckox;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
 class ShopRulesTest extends TestCase
@@ -218,6 +221,27 @@ class ShopRulesTest extends TestCase
 
         $sign('/site/access-changed', ['user' => 42])->assertOk();
         $this->as($me['token'])->getJson('/api/v1/me')->assertOk()->assertJsonPath('shop.status', 'suspended')->assertJsonPath('shop.writable', false);
+
+        $this->postJson('/site/face')->assertUnauthorized();
+        $sign('/site/face', [])->assertOk()->assertJsonPath('name', 'মুদি ও জেনারেল স্টোর POS')->assertJsonPath('colours.main', '#14573C')->assertJsonPath('pictures.mail', null);
+        $this->postJson('/site/sign-out', ['user' => 42])->assertUnauthorized();
+        $sign('/site/sign-out', ['user' => 42])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->as($me['token'])->getJson('/api/v1/me')->assertUnauthorized();
+    }
+
+    public function test_administrator_changes_the_own_password(): void
+    {
+        $token = $this->admin();
+        $admin = Admin::query()->sole();
+        $other = $admin->createToken('admin')->plainTextToken;
+        $admin->update(['password' => 'first-password-1']);
+        $this->as($token)->putJson('/api/v1/admin/password', ['now' => 'wrong', 'next' => 'second-password-2'])->assertStatus(422)->assertJsonPath('error.code', 'wrong_password');
+        $this->as($token)->putJson('/api/v1/admin/password', ['now' => 'first-password-1', 'next' => 'short'])->assertStatus(422);
+        $this->as($token)->putJson('/api/v1/admin/password', ['now' => 'first-password-1', 'next' => 'second-password-2'])->assertOk();
+        $this->assertTrue(Hash::check('second-password-2', $admin->fresh()->password));
+        $this->assertNull(PersonalAccessToken::findToken($other));
+        $this->assertNotNull(PersonalAccessToken::findToken($token));
     }
 
     public function test_limits_barcodes_and_people(): void

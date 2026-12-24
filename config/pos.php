@@ -2,7 +2,7 @@
 
 return [
     // This product in the channel table and on GeckoX. The code must match products.license_product_code there.
-    'product_code' => env('GECKOX_PRODUCT_CODE', 'geckox-grocery'),
+    'product_code' => env('GECKOX_PRODUCT_CODE', 'geckox-mudi'),
 
     // geckox.net as described in its docs/online-tools.md. Without the secret this connection is off.
     'geckox' => [

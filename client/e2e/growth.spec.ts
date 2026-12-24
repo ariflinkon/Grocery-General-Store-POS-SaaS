@@ -30,6 +30,7 @@ test('an offer is taken off by itself, and stops when it is stopped', async ({ p
     await page.keyboard.press('F9');
     await page.getByRole('button', { name: 'টাকা পেলাম' }).click();
     await page.getByRole('button', { name: 'নতুন বিল' }).click();
+    await expect(page.locator('.bar button.state').first()).toContainText('সব জমা আছে');
     await open(page, 'offers');
     await expect(page.locator('tr', { hasText: 'সাবানের অফার' })).toContainText('১টি বিলে');
     await page.getByRole('button', { name: 'বন্ধ করুন' }).click();
@@ -92,7 +93,7 @@ test('VAT is off until the owner turns it on, then the bill offers Mushak 6.3', 
     await page.getByRole('button', { name: 'টাকা পেলাম' }).click();
     await expect(page.getByRole('button', { name: /৬\.৩/ })).toBeVisible();
     await page.getByRole('button', { name: 'নতুন বিল' }).click();
-    await expect(page.locator('.bar .state').first()).toContainText('সব জমা আছে');
+    await expect(page.locator('.bar button.state').first()).toContainText('সব জমা আছে');
     await open(page, 'report/vat');
     await expect(page.locator('main')).toContainText('৳২');
     await open(page, 'settings/tax');
