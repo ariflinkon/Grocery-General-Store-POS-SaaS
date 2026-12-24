@@ -2,6 +2,7 @@ import { Bell, BellRinging } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { digits, taka, when } from '../domain/format';
 import { t } from '../lib/i18n';
+import { APP, APP_PUSH } from '../lib/native';
 import { startPush, stopPush } from '../lib/push';
 import { api, get, keepMe } from '../lib/store';
 import { Btn, Empty, Loaded, useBusy, useLoad } from '../ui/kit';
@@ -21,7 +22,7 @@ export function Notices() {
 
 export function PushOffer({ list, onDone }: { list: NoticeList; onDone: (on: boolean) => void }) {
     const [busy, run] = useBusy();
-    if (!('Notification' in window) || !('PushManager' in window) || !list.web_key) return null;
+    if (APP ? !APP_PUSH || !list.app_push : !('Notification' in window) || !('PushManager' in window) || !list.web_key) return null;
     if (list.push) return <Btn busy={busy} onClick={() => run(async () => { await stopPush(); onDone(false); })}>{t('এই ডিভাইসে নোটিফিকেশন বন্ধ করুন', 'Stop notifications on this device')}</Btn>;
     return <div className="note row"><BellRinging size={24} /><span className="grow">{t('অ্যাপ বন্ধ থাকলেও এই ডিভাইসে খবর পাবেন।', 'Get the news on this device even when the app is closed.')}</span><Btn busy={busy} onClick={() => run(async () => { await startPush(list.web_key!); onDone(true); })}>{t('চালু করুন', 'Switch on')}</Btn></div>;
 }

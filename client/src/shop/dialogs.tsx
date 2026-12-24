@@ -1,4 +1,4 @@
-import { Check as Tick, MagnifyingGlass, Moped, Printer, UserPlus, WhatsappLogo } from '@phosphor-icons/react';
+import { Check as Tick, Image as ImageIcon, MagnifyingGlass, Moped, Printer, UserPlus, WhatsappLogo } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lineTotal, qtyForAmount } from '../domain/calc';
 import { amountOf, baseName, digits, latin, taka } from '../domain/format';
@@ -7,6 +7,7 @@ import { receiptText, waLink } from '../domain/share';
 import { SITE } from '../lib/api';
 import { scanWith } from '../lib/camera';
 import { t } from '../lib/i18n';
+import { APP, openOut, shareFile } from '../lib/native';
 import { choice, printCanvas } from '../lib/printer';
 import { printInvoice, printMushak } from '../lib/prints';
 import { drawReceipt, METHOD, methodName } from '../lib/receipt';
@@ -206,7 +207,16 @@ const print = async (r: Receipt, drawer: boolean) => {
 /** Opens the shopkeeper's own WhatsApp with the text and the link. They press Send themselves. */
 export async function shareReceipt(r: Receipt) {
     void api('POST', 'shared', { kind: 'receipt' }).catch(() => {});
-    window.open(waLink(receiptText(r, r.token ? `${SITE}r/${r.token}` : null), r.customer?.phone), '_blank', 'noopener');
+    openOut(waLink(receiptText(r, r.token ? `${SITE}r/${r.token}` : null), r.customer?.phone));
+}
+
+/** The picture of the receipt, for WhatsApp or any other app of the phone. */
+async function sharePicture(r: Receipt, note?: string) {
+    const s = get().me!.shop.settings;
+    const canvas = await drawReceipt(r, s.receipt_width, s.receipt_lang, s.receipt_footer, note);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+    void api('POST', 'shared', { kind: 'receipt' }).catch(() => {});
+    if (blob) await shareFile(blob, `${r.memo_no}.png`, `${t('মেমো', 'Memo')} ${r.memo_no}`);
 }
 
 export function ReceiptBox({ receipt, change, onClose, fresh, note }: { receipt: Receipt; change?: number; onClose: () => void; fresh?: boolean; note?: string }) {
@@ -224,6 +234,7 @@ export function ReceiptBox({ receipt, change, onClose, fresh, note }: { receipt:
     return <Box title={`${t('মেমো', 'Memo')} ${receipt.memo_no}`} onClose={onClose} foot={<>
         <Btn busy={busy} onClick={() => void run(!!fresh && receipt.payments.some((p) => p.method === 'cash'))}><Printer size={22} />{t('প্রিন্ট', 'Print')}</Btn>
         {share && <Btn onClick={() => void shareReceipt(receipt)}><WhatsappLogo size={22} />{t('WhatsApp-এ শেয়ার', 'WhatsApp')}</Btn>}
+        {share && APP && <Btn onClick={() => void sharePicture(receipt, note).catch((e) => say(problem(e), true))}><ImageIcon size={22} />{t('ছবি পাঠান', 'Send picture')}</Btn>}
         {fresh && <Btn look="main" autoFocus onClick={onClose}><Tick size={22} />{t('নতুন বিল', 'New bill')}</Btn>}
     </>}>
         {fresh && <div className="sum-big"><span>{t('ফেরত দিন', 'Change')}</span><b>{taka(change ?? 0)}</b></div>}

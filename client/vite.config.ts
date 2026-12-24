@@ -28,11 +28,14 @@ const offlineShell = (): Plugin => ({
     } },
 });
 
+/** The phone apps carry their files with them and have no admin. */
+const app = !!process.env.VITE_API_URL;
+
 export default defineConfig({
     base: './',
-    plugins: [react(), designTokens(), offlineShell()],
+    plugins: [react(), designTokens(), ...(app ? [] : [offlineShell()])],
     resolve: { alias: { '@shared': here('../resources/shared') } },
     server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://127.0.0.1:8000', '/uploads': 'http://127.0.0.1:8000', '/brand': 'http://127.0.0.1:8000' } },
-    build: { outDir: process.env.POS_OUT ?? '../public/app', emptyOutDir: true, target: 'es2020', rollupOptions: { input: { index: here('index.html'), admin: here('admin.html') } } },
+    build: { outDir: process.env.POS_OUT ?? '../public/app', emptyOutDir: true, target: 'es2020', rollupOptions: { input: app ? { index: here('index.html') } : { index: here('index.html'), admin: here('admin.html') } } },
     test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

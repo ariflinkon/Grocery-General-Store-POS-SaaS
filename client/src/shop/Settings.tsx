@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { clock, dateOf, digits, plain, taka, todayYmd, when } from '../domain/format';
 import { SITE } from '../lib/api';
 import { getLang, setLang, t } from '../lib/i18n';
-import { choice, choose, connect, openDrawer, type Way, ways } from '../lib/printer';
+import type { Found } from '../lib/btprinter';
+import { APP, bluetoothPrinters } from '../lib/native';
+import { BLE, choice, choose, connect, forget, openDrawer, type Way, ways } from '../lib/printer';
 import { connectScale, scaleReady, scaleSupported } from '../lib/scale';
 import { api, can, get, keepMe, signOut, store, useApp } from '../lib/store';
 import { sync } from '../lib/sync';
@@ -11,6 +13,7 @@ import type { Person, Receipt, ShopInfo } from '../lib/types';
 import { saveTable } from '../lib/xlsx';
 import { Box, Btn, Check, DateBox, Field, Loaded, Money, NumberBox, Pick, problem, say, Text, useBusy, useLoad } from '../ui/kit';
 import { ReceiptBox } from './dialogs';
+import { LockSetting } from './Lock';
 import { type NoticeList, PushOffer } from './Notices';
 import { Tabs } from './parts';
 
@@ -31,6 +34,7 @@ function MePart() {
     const [sure, setSure] = useState(false);
     return <div className="panel pad stack"><div className="head"><div className="grow"><h2>{me.user.name}</h2><span className="soft">{role(me.user.role)}, {me.shop.name}</span></div><span className="soft">{t('এই ডিভাইস', 'This device')}: {me.device.code}</span></div>
         <Field label={t('ভাষা', 'Language')}><Pick value={getLang()} onValue={setLang} options={[['bn', 'বাংলা'], ['en', 'English']]} /></Field>
+        <LockSetting />
         <Btn look="bad" busy={busy} onClick={() => run(async () => { await sync(); if (get().sales.some((s) => s.status !== 'stored')) setSure(true); else await signOut(); })}>{t('বেরিয়ে যান', 'Sign out')}</Btn>
         {sure && <Box title={t('কিছু বিল এখনো জমা হয়নি', 'Some bills are not sent yet')} onClose={() => setSure(false)} foot={<><Btn onClick={() => setSure(false)}>{t('থাকি', 'Stay')}</Btn><Btn look="bad" onClick={() => void signOut()}>{t('তবু বেরিয়ে যান', 'Sign out anyway')}</Btn></>}><p>{t(`${digits(waiting)}টি বিল এই ডিভাইসে রাখা থাকবে। একই দোকানে আবার ঢুকলে নিজে থেকেই জমা হবে।`, `${waiting} bills stay on this device and are sent when somebody of this shop signs in again.`)}</p></Box>}</div>;
 }
@@ -77,21 +81,36 @@ function Machines() {
     const [c, setC] = useState(choice);
     const [baud, setBaud] = useState(9600);
     const [ready, setReady] = useState(scaleReady);
+    const [find, setFind] = useState(false);
     const [busy, run] = useBusy();
     const put = (n: typeof c) => { choose(n); setC(n); };
-    const names: Record<Way, string> = { browser: t('কম্পিউটারের প্রিন্টার', 'Printer of the computer'), usb: 'USB', serial: 'COM', bluetooth: 'Bluetooth' };
+    const names: Record<Way, string> = { browser: APP ? t('ফোনের প্রিন্টার', 'Printer of the phone') : t('কম্পিউটারের প্রিন্টার', 'Printer of the computer'), usb: 'USB', serial: 'COM', bluetooth: 'Bluetooth' };
     const pick = (way: Way) => run(async () => {
+        if (APP && way === 'bluetooth') return setFind(true);
         if (way === 'browser') return put({ ...c, way, name: null });
         const name = await connect(way, true).catch((e) => { if ((e as Error).name === 'NotFoundError') return null; throw new Error(t('প্রিন্টার যুক্ত হয়নি। চালু আছে কিনা এবং অন্য প্রোগ্রাম ব্যবহার করছে কিনা দেখুন।', 'The printer did not connect. Check that it is on and not used by another program.') + ` (${problem(e)})`); });
         if (name) { put({ ...c, way, name }); say(t(`${name} যুক্ত হয়েছে।`, `${name} is connected.`)); }
     });
     return <><p className="soft">{t('এগুলো শুধু এই ডিভাইসের জন্য।', 'These are for this device only.')}</p>
         <div className="panel pad stack"><h2>{t('রসিদ প্রিন্টার', 'Receipt printer')}</h2><Pick value={c.way} onValue={(w) => void pick(w)} options={ways().map((w) => [w, names[w]])} />
-            <p>{c.way === 'browser' ? t('প্রিন্ট চাপলে কম্পিউটারের প্রিন্টের জানালা খুলবে।', 'Print opens the print window of the computer.') : <>{t('যুক্ত আছে:', 'Connected:')} <b>{c.name}</b></>}</p>
+            <p>{c.way === 'browser' ? APP ? t('প্রিন্ট চাপলে ফোনের প্রিন্টের পাতা খুলবে, যেমন WiFi প্রিন্টার বা PDF।', 'Print opens the print page of the phone, for a WiFi printer or a PDF.') : t('প্রিন্ট চাপলে কম্পিউটারের প্রিন্টের জানালা খুলবে।', 'Print opens the print window of the computer.') : <>{t('যুক্ত আছে:', 'Connected:')} <b>{c.name}</b></>}</p>
             <Check on={c.auto} onValue={(auto) => put({ ...c, auto })}>{t('বিল হলেই নিজে থেকে প্রিন্ট হবে', 'Print every bill by itself')}</Check>
             {c.way !== 'browser' && <><Check on={c.drawer} onValue={(drawer) => put({ ...c, drawer })}>{t('নগদ বিলে ক্যাশ ড্রয়ার খুলবে', 'Open the cash drawer for cash bills')}</Check>{c.drawer && <Btn busy={busy} onClick={() => run(openDrawer)}>{t('ড্রয়ার খুলে দেখুন', 'Try the drawer')}</Btn>}</>}</div>
+        {APP && find && <PhonePrinters onClose={() => setFind(false)} onDone={(at) => { forget(); put({ ...c, way: 'bluetooth', name: at.name, at }); setFind(false); say(t(`${at.name} যুক্ত হয়েছে।`, `${at.name} is connected.`)); }} />}
         {scaleSupported() && <div className="panel pad stack"><h2>{t('ডিজিটাল স্কেল', 'Digital scale')}</h2><p className="soft">{ready ? t('যুক্ত আছে। মাপা মাল বাছলে ওজন নেওয়ার বাটন আসবে।', 'Connected. A button to take the weight appears for loose goods.') : t('COM বা USB তারে লাগানো স্কেল। প্রতিবার ব্রাউজার খুললে একবার যুক্ত করতে হয়।', 'A scale on a COM or USB cable. Connect it once each time the browser is opened.')}</p>
             {!ready && <div className="row"><select className="input" style={{ width: 130 }} value={baud} onChange={(e) => setBaud(+e.target.value)} aria-label="Baud rate">{[2400, 4800, 9600, 19200].map((b) => <option key={b}>{b}</option>)}</select><Btn busy={busy} onClick={() => run(async () => { try { await connectScale(baud); setReady(true); } catch (e) { if ((e as Error).name !== 'NotFoundError') throw e; } })}>{t('স্কেল যুক্ত করুন', 'Connect the scale')}</Btn></div>}</div>}</>;
+}
+
+/** Bluetooth printers of the phone: first those it knows, then a search. A line of paper comes out before one is taken as connected. */
+function PhonePrinters({ onClose, onDone }: { onClose: () => void; onDone: (p: Found) => void }) {
+    const of = useLoad(async () => (await bluetoothPrinters()).paired(), []);
+    const [busy, run] = useBusy();
+    const take = (p: Found) => run(async () => {
+        try { await (await (await bluetoothPrinters()).sendTo(p))(new Uint8Array([0x1b, 0x40, 0x0a, 0x0a])); } catch (e) { throw new Error(t('প্রিন্টার যুক্ত হয়নি। চালু আছে কিনা এবং অন্য ফোনে যুক্ত কিনা দেখুন।', 'The printer did not connect. Check that it is on and not in use by another phone.') + ` (${problem(e)})`); }
+        onDone(p);
+    });
+    return <Box title={t('কোন প্রিন্টার?', 'Which printer?')} onClose={onClose} foot={<Btn busy={busy} onClick={() => run(async () => { const p = await (await bluetoothPrinters()).nearby(BLE); if (p) await take(p); })}>{t('আশপাশে খুঁজুন', 'Search nearby')}</Btn>}>
+        <Loaded of={of}>{(list) => list.length ? <div className="chooser">{list.map((p) => <button type="button" key={p.address} className="btn" disabled={busy} onClick={() => void take(p)}>{p.name}</button>)}</div> : <p>{t('ফোনের Bluetooth সেটিংসে প্রিন্টারটি আগে যুক্ত (pair) করুন। PIN চাইলে সাধারণত 0000 বা 1234।', 'Pair the printer in the Bluetooth settings of the phone first. The PIN is usually 0000 or 1234.')}</p>}</Loaded></Box>;
 }
 
 interface Team { staff: Person[]; branches: { id: number; name: string; address: string | null; is_default: boolean }[]; devices: { id: number; code: string; name: string | null; platform: string | null; last_seen_at: string | null; branch_id: number; revoked: boolean; this: boolean }[] }

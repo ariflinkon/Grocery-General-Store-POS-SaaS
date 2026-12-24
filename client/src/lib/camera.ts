@@ -1,5 +1,9 @@
+import { nativeScan } from './native';
+
 /** Reads barcodes with the camera: the browser's own reader where there is one, else ZXing, loaded only when needed. */
 export async function scanWith(video: HTMLVideoElement, found: (code: string) => void): Promise<() => void> {
+    const phone = await nativeScan(found);
+    if (phone) return phone;
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
     video.srcObject = stream;
     await video.play();

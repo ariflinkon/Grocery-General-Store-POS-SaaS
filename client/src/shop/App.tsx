@@ -7,6 +7,7 @@ import { can, useApp } from '../lib/store';
 import { startSync, sync } from '../lib/sync';
 import { go, Toasts, useLang, usePath, Wait } from '../ui/kit';
 import { Gate } from './Gate';
+import { LockScreen } from './Lock';
 import { Pos } from './Pos';
 
 const Today = lazy(() => import('./Today').then((m) => ({ default: m.Today })));
@@ -42,11 +43,12 @@ const places = (messages: boolean): Place[] => [
     ...(messages ? [{ path: 'messages', name: t('মেসেজ', 'Messages'), icon: ChatText, needs: 'approve', aside: true, draw: () => <Messages /> }] : []),
 ];
 
+
 export function App() {
     const lang = useLang();
     const token = useApp((s) => s.token);
     useSyncExternalStore(onBrand, getBrand);
-    return <><div style={{ height: '100%' }} key={lang}>{token ? <Shop /> : <Gate />}</div><Toasts /></>;
+    return <><div style={{ height: '100%' }} key={lang}>{token ? <LockScreen><Shop /></LockScreen> : <Gate />}</div><Toasts /></>;
 }
 
 function Shop() {

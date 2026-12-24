@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { brandName, getBrand } from '../lib/brand';
 import { setLang, t } from '../lib/i18n';
+import { APP, platform } from '../lib/native';
 import { api, deviceUuid, signIn } from '../lib/store';
 import type { Me } from '../lib/types';
 import { Bad, Btn, Field, go, problem, say, Text, useLang, usePath, Wait } from '../ui/kit';
 
-const native = !!import.meta.env.VITE_API_URL;
-const device = () => ({ uuid: deviceUuid(), platform: (import.meta.env.VITE_PLATFORM as string) ?? 'web' });
+const native = APP;
+const device = async () => ({ uuid: deviceUuid(), platform: await platform() });
 
 /** Signing in, a new shop, and a forgotten password. */
 export function Gate() {
@@ -40,7 +41,7 @@ function useForm(send: () => Promise<void>) {
         try { await send(); } catch (x) { setError(problem(x)); setBusy(false); }
     } };
 }
-const enter = async (path: string, body: object) => { const answer = await api<Me & { token: string }>('POST', path, { ...body, device: device() }); go(''); await signIn(answer); };
+const enter = async (path: string, body: object) => { const answer = await api<Me & { token: string }>('POST', path, { ...body, device: await device() }); go(''); await signIn(answer); };
 
 function Login() {
     const [login, setLogin] = useState('');

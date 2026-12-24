@@ -4,6 +4,7 @@ import { dateOf, daysSince, digits, latin, taka, todayYmd } from '../domain/form
 import { type OldRow, oldBook } from '../domain/oldbook';
 import { dueText, halkhataText, waLink } from '../domain/share';
 import { t } from '../lib/i18n';
+import { openOut } from '../lib/native';
 import { api, can, get, useApp } from '../lib/store';
 import { sync } from '../lib/sync';
 import type { Customer } from '../lib/types';
@@ -16,7 +17,7 @@ export const phoneOf = (p: string | null) => (p ? digits(p.replace(/^880/, '0'))
 /** Opens the shopkeeper's own WhatsApp and remembers that this customer was reminded today. */
 export function remind(c: { uuid: string; name: string; phone: string | null }, due: number, link?: string | null) {
     void api('POST', 'shared', { kind: 'due', customer: c.uuid }).then(() => sync()).catch(() => {});
-    window.open(waLink(dueText(get().me!.shop.name, c.name, due, link), c.phone), '_blank', 'noopener');
+    openOut(waLink(dueText(get().me!.shop.name, c.name, due, link), c.phone));
 }
 
 // ------------------------------------------------------------------ who to remind today
@@ -92,7 +93,7 @@ function OneHalkhata({ id }: { id: number }) {
     const invite = (g: Guest, h: Event) => {
         void api('POST', 'shared', { kind: 'halkhata' }).catch(() => {});
         void api('POST', `halkhatas/${id}/invited/${g.customer_id}`).then(of.again).catch(() => {});
-        window.open(waLink(halkhataText(get().me!.shop.name, g.name, h.title, h.held_on, g.due), g.phone), '_blank', 'noopener');
+        openOut(waLink(halkhataText(get().me!.shop.name, g.name, h.title, h.held_on, g.due), g.phone));
     };
     const who = pay && customers.find((c) => c.uuid === pay.uuid);
     return <Loaded of={of}>{({ halkhata: h }) => <><a href="#/due/halkhata">{t('← সব হালখাতা', '← All')}</a>

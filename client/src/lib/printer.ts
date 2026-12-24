@@ -1,20 +1,22 @@
 import { FEED_AND_CUT, OPEN_DRAWER, rasterBytes } from './escpos';
 import { t } from './i18n';
+import type { Found } from './btprinter';
+import { APP, bluetoothPrinters, printHtml } from './native';
 
 export type Way = 'browser' | 'usb' | 'serial' | 'bluetooth';
 const KEY = 'printer';
-export interface PrinterChoice { way: Way; name: string | null; drawer: boolean; auto: boolean }
+export interface PrinterChoice { way: Way; name: string | null; drawer: boolean; auto: boolean; at?: Found }
 export const choice = (): PrinterChoice => ({ way: 'browser', name: null, drawer: false, auto: false, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') });
 export const choose = (c: PrinterChoice) => localStorage.setItem(KEY, JSON.stringify(c));
 
 /** Only what this browser can really do is offered. */
-export const ways = (): Way[] => ['browser', ...('usb' in navigator ? ['usb' as const] : []), ...('serial' in navigator ? ['serial' as const] : []), ...('bluetooth' in navigator ? ['bluetooth' as const] : [])];
+export const ways = (): Way[] => APP ? ['browser', 'bluetooth'] : ['browser', ...('usb' in navigator ? ['usb' as const] : []), ...('serial' in navigator ? ['serial' as const] : []), ...('bluetooth' in navigator ? ['bluetooth' as const] : [])];
 
 type Send = (bytes: Uint8Array) => Promise<void>;
 let open: { way: Way; send: Send } | null = null;
 
 // Services of the common low-energy receipt printers.
-const BLE = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+export const BLE = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
 
 async function usb(ask: boolean): Promise<{ send: Send; name: string } | null> {
     const device = ask ? await navigator.usb.requestDevice({ filters: [{ classCode: 7 }] }) : (await navigator.usb.getDevices())[0];
@@ -65,9 +67,18 @@ export async function connect(way: Way, ask: boolean): Promise<string | null> {
     return got?.name ?? null;
 }
 
+const lost = () => t('প্রিন্টার পাওয়া যাচ্ছে না। চালু আছে কিনা দেখুন, তারপর সেটিংস থেকে আবার যুক্ত করুন।', 'The printer was not found. Check that it is on, then connect it again in Settings.');
+
+/** Another printer was chosen. */
+export const forget = () => { open = null; };
+
 async function sender(): Promise<Send> {
-    const { way } = choice();
-    if (open?.way !== way && !(await connect(way, false).catch(() => null))) throw new Error(t('প্রিন্টার পাওয়া যাচ্ছে না। চালু আছে কিনা দেখুন, তারপর সেটিংস থেকে আবার যুক্ত করুন।', 'The printer was not found. Check that it is on, then connect it again in Settings.'));
+    const { way, at } = choice();
+    if (APP && way === 'bluetooth' && at) {        // the phone may connect again without asking
+        open ??= { way, send: await (await bluetoothPrinters()).sendTo(at).catch(() => { throw new Error(lost()); }) };
+        return open.send;
+    }
+    if (open?.way !== way && !(await connect(way, false).catch(() => null))) throw new Error(lost());
     return open!.send;
 }
 
@@ -89,6 +100,7 @@ export const openDrawer = async () => (await sender())(OPEN_DRAWER);
 
 /** Prints a page of its own, without the app around it. The fonts of the app are copied into it. */
 export function printPage(html: string, css: string): Promise<void> {
+    if (APP) return printHtml(html, css);
     return new Promise((done) => {
         const frame = document.createElement('iframe');
         frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';

@@ -1,3 +1,10 @@
+# The phone apps draw the logo of a shop into the picture of a receipt, and their pages come from another address.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(png|jpe?g|webp|svg)$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

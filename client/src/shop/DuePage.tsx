@@ -4,6 +4,7 @@ import { dateOf, digits, latin, monthOf, qtyOf, taka, todayYmd, when } from '../
 import { priceFor } from '../domain/scan';
 import { linkText, statementText, waLink } from '../domain/share';
 import { t } from '../lib/i18n';
+import { openOut } from '../lib/native';
 import { printStatement } from '../lib/prints';
 import { fillCart } from '../lib/sell';
 import { api, can, get, useApp, usePending } from '../lib/store';
@@ -90,7 +91,7 @@ function Month({ customer: c, link, onClose }: { customer: Customer; link: strin
     const [month, setMonth] = useState(now);
     const of = useLoad(() => api<{ statement: Statement }>('GET', `customers/${c.id}/statement?month=${month}`), [month]);
     const s = of.data?.statement;
-    const send = () => { void api('POST', 'shared', { kind: 'statement' }).catch(() => {}); window.open(waLink(statementText(get().me!.shop.name, c.name, s!, link), c.phone), '_blank', 'noopener'); };
+    const send = () => { void api('POST', 'shared', { kind: 'statement' }).catch(() => {}); openOut(waLink(statementText(get().me!.shop.name, c.name, s!, link), c.phone)); };
     return <Box wide title={t(`${c.name}, মাসের বিল`, `${c.name}, bill of the month`)} onClose={onClose} foot={<><Btn disabled={!s} onClick={() => void printStatement(get().me!.shop, c, s!)}><Printer size={22} />{t('প্রিন্ট', 'Print')}</Btn>{share && <Btn look="main" disabled={!s} onClick={send}><WhatsappLogo size={22} />{t('WhatsApp-এ শেয়ার', 'WhatsApp')}</Btn>}<SendAuto kind="statement" customer_id={c.id} month={month} /></>}>
         <div className="row"><Btn onClick={() => setMonth(shiftMonth(month, -1))}>{t('আগের মাস', 'Earlier')}</Btn><b className="grow" style={{ textAlign: 'center' }}>{monthOf(month)}</b><Btn disabled={month >= now} onClick={() => setMonth(shiftMonth(month, 1))}>{t('পরের মাস', 'Later')}</Btn></div>
         <Loaded of={of}>{({ statement: x }) => <div className="khata"><div className="rule month"><span /><span>{t('আগের জের', 'Brought forward')}</span><span className="num">{taka(x.opening)}</span></div>
@@ -104,7 +105,7 @@ function LinkBox({ customer: c, link, onLink, onClose }: { customer: Customer; l
     const share = useApp((s) => s.me!.share);
     const [busy, run] = useBusy();
     const put = (on: boolean) => run(async () => onLink((await api<{ link: string | null }>('POST', `customers/${c.id}/link`, { on })).link));
-    const send = () => { void api('POST', 'shared', { kind: 'link' }).catch(() => {}); window.open(waLink(linkText(get().me!.shop.name, c.name, link!), c.phone), '_blank', 'noopener'); };
+    const send = () => { void api('POST', 'shared', { kind: 'link' }).catch(() => {}); openOut(waLink(linkText(get().me!.shop.name, c.name, link!), c.phone)); };
     return <Box title={t('কাস্টমারের লিংক', 'Link for the customer')} onClose={onClose} foot={link ? <><Btn look="bad" busy={busy} onClick={() => put(false)}>{t('লিংক বন্ধ করুন', 'End the link')}</Btn>{share && <Btn look="main" onClick={send}><WhatsappLogo size={22} />{t('পাঠান', 'Send')}</Btn>}</> : <Btn look="main" big busy={busy} onClick={() => put(true)}>{t('লিংক বানান', 'Make a link')}</Btn>}>
         <p>{t(`এই লিংকে ${c.name} নিজের বাকি আর কেনা মালের তালিকা দেখতে পারবেন, কিছু বদলাতে পারবেন না। যার কাছে লিংক আছে সে-ই দেখতে পাবে।`, `${c.name} can see their own due and what they took, and change nothing. Anybody who has the link can see it.`)}</p>
         {link && <><div className="row"><Text readOnly value={link} onValue={() => {}} aria-label={t('লিংক', 'Link')} onFocus={(e) => e.target.select()} /><Btn onClick={() => void navigator.clipboard.writeText(link).then(() => say(t('কপি হয়েছে।', 'Copied.')))}>{t('কপি', 'Copy')}</Btn></div><p className="soft small">{t('বন্ধ করলে এই ঠিকানা আর কখনো খুলবে না। পরে নতুন লিংক বানানো যাবে।', 'Once ended, this address never opens again. You can make a new one.')}</p></>}

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { amountOf, type Base, dateOf, digits, qtyOf, taka, todayYmd } from '../domain/format';
 import { orderText, waLink } from '../domain/share';
 import { t } from '../lib/i18n';
+import { openOut } from '../lib/native';
 import { methodName } from '../lib/receipt';
 import { api, get, picture, useApp } from '../lib/store';
 import { sync } from '../lib/sync';
@@ -96,7 +97,7 @@ export function OrdersPage() {
     const people = useLoad(() => api<{ suppliers: Supplier[] }>('GET', 'suppliers'), []);
     const [edit, setEdit] = useState<{ supplier_id: number | null; items: ListItem[] } | null>(null);
     const [busy, run] = useBusy();
-    const send = (o: Order) => { void api('POST', 'shared', { kind: 'order' }).catch(() => {}); window.open(waLink(orderText(get().me!.shop.name, o.items.map((i) => lineText(products, i)), o.note), o.phone), '_blank', 'noopener'); };
+    const send = (o: Order) => { void api('POST', 'shared', { kind: 'order' }).catch(() => {}); openOut(waLink(orderText(get().me!.shop.name, o.items.map((i) => lineText(products, i)), o.note), o.phone)); };
     return <Loaded of={of}>{(d) => {
         const waiting = new Set(d.orders.filter((o) => o.status === 'open').flatMap((o) => o.items.map((i) => i.product_id)));
         const low = d.suggested.filter((i) => !waiting.has(i.product_id));

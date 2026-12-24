@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { APP, shareFile } from './native';
 
 export type Cell = string | number | null;
 const xml = (s: string) => new DOMParser().parseFromString(s, 'application/xml');
@@ -63,6 +64,7 @@ export function writeSheet(name: string, rows: Cell[][]): Blob {
 }
 
 export function saveFile(blob: Blob, name: string) {
+    if (APP) { void shareFile(blob, name, name); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { API, ApiError, client } from './api';
 import { t } from './i18n';
+import { dropLock } from './lock';
+import { APP, openSqlite } from './native';
 import { indexedDb, type Storage } from './storage';
 import type { Cart, Customer, HeldBill, LocalSale, Me, Offer, Product } from './types';
 
@@ -37,7 +39,7 @@ export async function picture(path: string): Promise<string> {
 export const can = (ability: string) => !!state.me?.user.abilities.includes(ability);
 
 async function open(token: string, me: Me) {
-    storage = indexedDb(me.shop.id);
+    storage = APP ? await openSqlite(me.shop.id) : indexedDb(me.shop.id);
     await storage.raiseMemo(me.device.code, me.device.last_no);
     const [products, customers, sales, held, categories, cart, offers] = await Promise.all([storage.products(), storage.customers(), storage.sales(), storage.held(), storage.get<string[]>('categories'), storage.get<Cart>('cart'), storage.get<Offer[]>('offers')]);
     set({ booted: true, token, me, products, customers, sales, held, categories: categories ?? [], offers: offers ?? [], cart: cart ?? emptyCart(), loaded: products.length > 0 });
@@ -65,6 +67,7 @@ export function keepMe(me: Me) {
 export async function signOut(tell = true) {
     if (tell) await api('POST', 'auth/logout', undefined, 5).catch(() => {});
     localStorage.removeItem(SESSION);
+    dropLock();                  // the next person does not know this PIN
     storage = null;
     set({ token: null, me: null, products: [], customers: [], offers: [], sales: [], held: [], cart: emptyCart(), syncing: false, loaded: false });
 }
