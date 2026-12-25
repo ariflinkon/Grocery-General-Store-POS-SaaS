@@ -210,6 +210,8 @@ class AcceptanceTest extends TestCase
 
         $now = $this->getJson('/api/v1/branding')->assertJsonPath('title_bn', 'হাটবাজার দোকান')->assertJsonPath('title_en', 'Haatbazar')->assertJsonPath('letters.1.family', 'Baloo Da 2')->json();
         $this->assertStringContainsString('/uploads/', $now['favicon']);
+        // The address the Branding page draws its preview from.
+        $this->get('/brand-mark/icon-0f4c5c-f2a65a.svg')->assertOk()->assertSee('#0f4c5c', false);
         $logo = $this->get(Str::after($now['logo_dark'], url('')))->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->getContent();
         $this->assertStringContainsString('হাটবাজার', $logo);
         $this->assertStringContainsString('#f2a65a', $logo);
