@@ -44,7 +44,7 @@ class Brand
         $file = fn (?string $path) => $path === null ? null : asset("uploads/$path");
         $untouched = $is['name_bn'] === $start['name_bn'] && $is['primary'] === $start['primary'] && $is['accent'] === $start['accent'];
         // Without a picture of its own the product draws one from its name and colours.
-        $own = fn (string $kind, string $file) => $untouched ? asset("brand/$file") : asset("brand/$kind-".strtolower(substr($is['primary'], 1).'-'.substr($is['accent'], 1)).'-'.substr(md5($is['name_bn']), 0, 8).'.svg');
+        $own = fn (string $kind, string $file) => $untouched ? asset("brand/$file") : asset("brand-mark/$kind-".strtolower(substr($is['primary'], 1).'-'.substr($is['accent'], 1)).'-'.substr(md5($is['name_bn']), 0, 8).'.svg');
         $icon = $file($is['icon'] ?? null);
 
         return [
@@ -66,7 +66,7 @@ class Brand
 
         return [
             'name' => $b['name_bn'], 'name_en' => $b['name_en'], 'title' => $b['title_bn'], 'title_en' => $b['title_en'],
-            'pictures' => ['light' => $drawn($b['logo_light']), 'dark' => $drawn($b['logo_dark']), 'icon' => $drawn($b['icon']), 'favicon' => $drawn($b['favicon']), 'mail' => $b['mail'], 'app' => $b['app'], 'mark' => asset('brand/icon-'.strtolower(substr($b['primary'], 1).'-'.substr($b['accent'], 1)).'.svg')],
+            'pictures' => ['light' => $drawn($b['logo_light']), 'dark' => $drawn($b['logo_dark']), 'icon' => $drawn($b['icon']), 'favicon' => $drawn($b['favicon']), 'mail' => $b['mail'], 'app' => $b['app'], 'mark' => asset('brand-mark/icon-'.strtolower(substr($b['primary'], 1).'-'.substr($b['accent'], 1)).'.svg')],
             'colours' => ['main' => $b['primary'], 'accent' => $b['accent'], 'deep' => $color['ink'], 'ground' => $color['bg'], 'ink' => $color['ink']],
         ];
     }
@@ -81,7 +81,7 @@ class Brand
 
         return ['title' => $more['title_bn'], 'title_en' => $more['title_en'], 'main' => $b['primary'], 'accent' => $b['accent'], 'themes' => Look::THEMES,
             'font' => $more['font'], 'fonts' => Look::names('font'), 'font_en' => $more['font_en'], 'fonts_en' => Look::names('font_en'), 'font_files' => ['bn' => Look::files('font'), 'en' => Look::files('font_en')],
-            'mark' => asset('brand').'/icon-{main}-{accent}.svg', 'before' => $was === null ? null : ['name' => $was['name_bn'], 'name_en' => $was['name_en']]] + $this->face();
+            'mark' => asset('brand-mark').'/icon-{main}-{accent}.svg', 'before' => $was === null ? null : ['name' => $was['name_bn'], 'name_en' => $was['name_en']]] + $this->face();
     }
 
     /**

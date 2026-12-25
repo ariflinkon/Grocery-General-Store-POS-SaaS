@@ -13,7 +13,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
     const url = new URL(e.request.url);
     if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-    if (/\/(uploads|brand|fonts)\//.test(url.pathname)) {
+    if (/\/(uploads|brand|brand-mark|fonts)\//.test(url.pathname)) {
         // The last picture at once, a newer one for next time.
         e.respondWith(caches.open(PICTURES).then(async (c) => {
             const kept = await c.match(e.request);
