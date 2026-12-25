@@ -35,7 +35,7 @@ export default defineConfig({
     base: './',
     plugins: [react(), designTokens(), ...(app ? [] : [offlineShell()])],
     resolve: { alias: { '@shared': here('../resources/shared') } },
-    server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://127.0.0.1:8000', '/uploads': 'http://127.0.0.1:8000', '/brand': 'http://127.0.0.1:8000' } },
+    server: { fs: { allow: ['..'] }, proxy: { '/api': 'http://127.0.0.1:8000', '/uploads': 'http://127.0.0.1:8000', '/brand': 'http://127.0.0.1:8000', '/fonts': 'http://127.0.0.1:8000' } },
     build: { outDir: process.env.POS_OUT ?? '../public/app', emptyOutDir: true, target: 'es2020', rollupOptions: { input: app ? { index: here('index.html') } : { index: here('index.html'), admin: here('admin.html') } } },
     test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });
