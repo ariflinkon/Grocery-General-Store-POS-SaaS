@@ -63,6 +63,6 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci && npm run app -- android
         working-directory: client
-        env: { POS_URL: 'https://pos.example.com' }
+        env: { POS_URL: 'https://pos.example.com', BRAND: 'no' }
       - run: ./gradlew assembleDebug lintDebug --no-daemon --console=plain
         working-directory: client/android

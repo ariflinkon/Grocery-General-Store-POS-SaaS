@@ -75,12 +75,11 @@ class AdminController extends Controller
     {
         $hex = ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'];
         $data = $request->validate(['name_bn' => 'required|string|max:120', 'name_en' => 'required|string|max:120', 'primary' => $hex, 'accent' => $hex, 'logo_light' => 'nullable|file|max:2048', 'logo_dark' => 'nullable|file|max:2048', 'icon' => 'nullable|file|max:2048']);
-        $row = $brand->base();
+        $row = collect($data)->only(['name_bn', 'name_en', 'primary', 'accent'])->all();
         foreach (['logo_light', 'logo_dark', 'icon'] as $file) {
             $request->hasFile($file) && $row[$file] = $uploads->store($request->file($file), 'brand', allowSvg: true);
         }
-        $row = array_merge($row, ['name_bn' => $data['name_bn'], 'name_en' => $data['name_en'], 'primary' => strtoupper($data['primary']), 'accent' => strtoupper($data['accent'])]);
-        $brand->save($row, $request->user('sanctum')->id);
+        $brand->change($row, $request->user('sanctum')->id);
         Audit::log('branding.save');
 
         return $this->branding($brand);
@@ -91,8 +90,7 @@ class AdminController extends Controller
     {
         $id = (int) $request->validate(['version' => 'required|integer|min:0'])['version'];
         $old = $id === 0 ? null : Branding::query()->findOrFail($id);
-        $row = $old?->only(['name_bn', 'name_en', 'logo_light', 'logo_dark', 'icon', 'primary', 'accent'])
-            ?? ['name_bn' => config('pos.brand.name_bn'), 'name_en' => config('pos.brand.name_en'), 'primary' => Brand::tokens()['color']['primary'], 'accent' => Brand::tokens()['color']['accent']];
+        $row = $old?->only([...Brand::ROW, 'more']) ?? Brand::start();
         $brand->save($row, $request->user('sanctum')->id, $id);
         Audit::log('branding.revert', (string) $id);
 

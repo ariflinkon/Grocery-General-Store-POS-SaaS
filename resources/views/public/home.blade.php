@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', $show->t($brand['name_bn'], $brand['name_en']))
+@section('title', $show->t($brand['title_bn'], $brand['title_en']))
 @section('meta')<meta name="description" content="{{ $show->t('মুদি দোকান, জেনারেল স্টোর ও মিনি সুপারশপের বিক্রি, বাকি, স্টক ও ক্যাশের হিসাব। ইন্টারনেট না থাকলেও বিক্রি চলে।', 'Sales, dues, stock and cash for grocery and general stores in Bangladesh. Selling goes on without internet.') }}">@endsection
 @section('style')
 <style>

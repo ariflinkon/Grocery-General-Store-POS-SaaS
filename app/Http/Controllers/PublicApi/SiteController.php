@@ -12,6 +12,7 @@ use App\Services\Ai;
 use App\Services\AutoMessages;
 use App\Services\Brand;
 use App\Services\Geckox;
+use App\Services\Look;
 use App\Support\Show;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
@@ -89,10 +90,15 @@ class SiteController extends Controller
         $b = $brand->current();
 
         return response()->json([
-            'name' => $b['name_bn'], 'short_name' => mb_substr($b['name_bn'], 0, 12), 'lang' => 'bn', 'start_url' => asset('app/index.html'), 'scope' => asset('app/'), 'display' => 'standalone',
+            'name' => $b['title_bn'], 'short_name' => mb_substr($b['name_bn'], 0, 12), 'lang' => 'bn', 'start_url' => asset('app/index.html'), 'scope' => asset('app/'), 'display' => 'standalone',
             'theme_color' => $b['primary'], 'background_color' => Brand::tokens()['color']['bg'],
-            'icons' => [['src' => $b['icon'], 'sizes' => str_ends_with($b['icon'], '.svg') ? 'any' : '512x512', 'type' => str_ends_with($b['icon'], '.svg') ? 'image/svg+xml' : 'image/png']],
+            'icons' => [...($b['app'] === null ? [] : [['src' => $b['app'], 'sizes' => '512x512', 'type' => 'image/png']]), ['src' => $b['icon'], 'sizes' => 'any', 'type' => str_ends_with($b['icon'], '.svg') ? 'image/svg+xml' : 'image/png']],
         ])->header('Content-Type', 'application/manifest+json');
+    }
+
+    public function mark(string $kind, string $main, string $accent, ?string $name = null)
+    {
+        return response(Look::mark($kind, "#$main", "#$accent"), 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'public, max-age=604800', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox"]);
     }
 
     private function page(Brand $brand): array
