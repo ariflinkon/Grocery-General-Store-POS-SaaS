@@ -17,7 +17,12 @@ class Uploads
 
     public function store(UploadedFile $file, string $folder, bool $allowSvg = false): string
     {
-        $raw = (string) file_get_contents($file->getRealPath());
+        return $this->keep((string) file_get_contents($file->getRealPath()), $folder, $allowSvg);
+    }
+
+    /** The same for a picture that did not come from a form. */
+    public function keep(string $raw, string $folder, bool $allowSvg = false): string
+    {
         [$body, $ext] = $allowSvg && preg_match('/<svg[\s>]/i', substr($raw, 0, 4000)) === 1 ? [$this->svg($raw), 'svg'] : [$this->png($raw), 'png'];
         $path = trim($folder, '/').'/'.Str::lower(Str::random(32)).'.'.$ext;
         Storage::disk('uploads')->put($path, $body);

@@ -23,8 +23,8 @@
 DirectoryIndex index.php
 
 <IfModule mod_headers.c>
-    # The phone apps draw the logo of a shop into the picture of a receipt, and their pages come from another address.
-    <FilesMatch "\.(png|jpe?g|webp|svg)$">
+    # The phone apps draw the logo of a shop into the picture of a receipt, and their pages come from another address. They fetch the typefaces of Branding too.
+    <FilesMatch "\.(png|jpe?g|webp|svg|woff2)$">
         Header set Access-Control-Allow-Origin "*"
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>

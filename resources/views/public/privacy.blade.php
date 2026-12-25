@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', $show->t('গোপনীয়তা', 'Privacy').' · '.$show->t($brand['name_bn'], $brand['name_en']))
+@section('title', $show->t('গোপনীয়তা', 'Privacy').' · '.$show->t($brand['title_bn'], $brand['title_en']))
 @section('style')
 <style>main{max-width:720px;margin:0 auto;padding:28px 24px 64px}main img{height:42px;max-width:220px;object-fit:contain}h1{font-size:34px;margin:26px 0 8px}h2{font-size:21px;margin:28px 0 6px;color:var(--primary)}ul{margin:0;padding-left:1.2em}li{margin:4px 0}</style>
 @endsection

@@ -23,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 Route::post('access-changed', [GeckoxController::class, 'accessChanged']);
                 Route::post('sign-out', [GeckoxController::class, 'signOut']);
                 Route::post('face', [GeckoxController::class, 'face']);
+                Route::post('admin/branding', [GeckoxController::class, 'look']);
+                Route::post('admin/branding/save', [GeckoxController::class, 'saveLook']);
+                Route::post('admin/branding/back', [GeckoxController::class, 'lookBack']);
             });
         },
     )

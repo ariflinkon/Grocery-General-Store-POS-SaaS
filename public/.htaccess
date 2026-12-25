@@ -1,6 +1,6 @@
-# The phone apps draw the logo of a shop into the picture of a receipt, and their pages come from another address.
+# The phone apps draw the logo of a shop into the picture of a receipt, and their pages come from another address. They fetch the typefaces of Branding too.
 <IfModule mod_headers.c>
-    <FilesMatch "\.(png|jpe?g|webp|svg)$">
+    <FilesMatch "\.(png|jpe?g|webp|svg|woff2)$">
         Header set Access-Control-Allow-Origin "*"
     </FilesMatch>
 </IfModule>

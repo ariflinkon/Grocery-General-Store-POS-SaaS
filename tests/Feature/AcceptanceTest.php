@@ -9,7 +9,9 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Services\Channels;
+use App\Services\Geckox;
 use App\Services\InternalMessenger;
+use App\Services\Look;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -174,6 +176,53 @@ class AcceptanceTest extends TestCase
 
         $this->as($admin)->postJson('/api/v1/admin/branding/revert', ['version' => 0])->assertOk();
         $this->getJson('/api/v1/branding')->assertJsonPath('primary', '#14573C');
+    }
+
+    public function test_the_whole_look_is_chosen_on_geckox_net(): void
+    {
+        config(['pos.geckox.secret' => 'shared']);
+        $sign = function (string $path, array $data = []) {
+            $body = json_encode((object) $data);
+            $t = (string) time();
+
+            return $this->call('POST', $path, [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_GX_TIMESTAMP' => $t, 'HTTP_X_GX_SIGNATURE' => Geckox::signature('shared', 'site-to-tool', $path, $t, $body)], $body);
+        };
+        $png = function (): string {
+            ob_start();
+            imagepng(imagecreatetruecolor(512, 512));
+
+            return base64_encode((string) ob_get_clean());
+        };
+        $this->postJson('/site/admin/branding')->assertUnauthorized();
+        $this->postJson('/site/admin/branding/save', ['name' => 'x', 'name_en' => 'x'])->assertUnauthorized();
+        $sign('/site/admin/branding')->assertOk()->assertJsonCount(8, 'themes')->assertJsonPath('title', null)->assertJsonPath('before', null)->assertJsonPath('font', 'anek');
+        $this->getJson('/api/v1/branding')->assertJsonPath('letters', [])->assertJsonPath('logo_dark', asset('brand/logo-dark.svg'));
+        foreach (Look::THEMES as $t) {
+            Look::check($t['main'], $t['accent']);
+        }
+
+        $names = ['name' => 'হাটবাজার', 'name_en' => 'Haatbazar'];
+        $this->assertStringContainsString('too light', $sign('/site/admin/branding/save', $names + ['main' => '#FFEE88'])->assertStatus(422)->json('message'));
+        $this->assertStringContainsString('too close', $sign('/site/admin/branding/save', $names + ['main' => '#14573C', 'accent' => '#1E6A4A'])->assertStatus(422)->json('message'));
+        $sign('/site/admin/branding/save', $names + ['font' => 'comic'])->assertStatus(422);
+        $sign('/site/admin/branding/save', $names + ['title' => 'হাটবাজার দোকান', 'title_en' => null, 'main' => '#0f4c5c', 'accent' => '#f2a65a', 'font' => 'baloo', 'font_en' => 'inter', 'pictures' => ['favicon' => $png(), 'app' => $png()]])
+            ->assertOk()->assertJsonPath('main', '#0F4C5C')->assertJsonPath('title', 'হাটবাজার দোকান')->assertJsonPath('before.name_en', 'Grocery & General Store POS');
+
+        $now = $this->getJson('/api/v1/branding')->assertJsonPath('title_bn', 'হাটবাজার দোকান')->assertJsonPath('title_en', 'Haatbazar')->assertJsonPath('letters.1.family', 'Baloo Da 2')->json();
+        $this->assertStringContainsString('/uploads/', $now['favicon']);
+        $logo = $this->get(Str::after($now['logo_dark'], url('')))->assertOk()->assertHeader('Content-Type', 'image/svg+xml')->getContent();
+        $this->assertStringContainsString('হাটবাজার', $logo);
+        $this->assertStringContainsString('#f2a65a', $logo);
+        $this->assertStringNotContainsStringIgnoringCase('#14573C', $logo);
+        $this->get('/manifest.webmanifest')->assertJsonPath('name', 'হাটবাজার দোকান')->assertJsonPath('icons.0.src', $now['app'])->assertJsonPath('theme_color', '#0F4C5C');
+        $this->get('/')->assertSee('<title>হাটবাজার দোকান</title>', false)->assertSee('Baloo Da 2');
+        $sign('/site/face')->assertJsonPath('title_en', 'Haatbazar')->assertJsonPath('pictures.app', $now['app']);
+
+        // The product's own admin changes a colour: titles and typefaces stay, the icon drawn in the old colours goes.
+        $this->as($this->admin())->post('/api/v1/admin/branding', $names + ['name_bn' => 'হাটবাজার', 'primary' => '#1F3A6E', 'accent' => '#F5C542'])->assertOk();
+        $this->getJson('/api/v1/branding')->assertJsonPath('title_bn', 'হাটবাজার দোকান')->assertJsonPath('letters.0.family', 'Inter')->assertJsonPath('app', null);
+        $sign('/site/admin/branding/back')->assertOk()->assertJsonPath('main', '#0F4C5C')->assertJsonPath('pictures.app', $now['app']);
+        $sign('/site/admin/branding/back')->assertOk()->assertJsonPath('main', '#1F3A6E');
     }
 
     public function test_10_share_button_for_all_and_no_sign_of_automatic_channels(): void
